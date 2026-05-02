@@ -1,0 +1,2502 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SimuMetalurgia UIS |Mecanismos de Endurecimientos</title>
+    
+    <!-- Librerías Core de Three.js -->
+    <script src="https://unpkg.com/three@0.128.0/build/three.min.js"></script>
+    <script src="https://unpkg.com/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+    <style>
+        :root {
+            --primary-blue: #1e3a8a; --secondary-blue: #3b82f6; --accent: #003366; 
+            --bg: #f1f5f9; --surface: #ffffff; --text: #0f172a; --border: #e2e8f0;
+        }
+
+        * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, sans-serif; }
+        body { margin: 0; background-color: var(--bg); color: var(--text); display: flex; flex-direction: column; min-height: 100vh; overflow-x: hidden; }
+
+        /* HEADER & NAV */
+        header { background-color: var(--primary-blue); color: white; padding: 30px 20px; text-align: center; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        header h1 { margin: 0; font-size: 2.2em; }
+        header p { margin: 10px 0 0; opacity: 0.9; }
+        nav { background: white; padding: 10px; display: flex; justify-content: center; gap: 10px; border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 1000; }
+        nav button { background: transparent; border: 1px solid transparent; color: #64748b; padding: 8px 15px; border-radius: 6px; cursor: pointer; font-weight: 600; transition: 0.3s; }
+        nav button:hover { background: #f8fafc; color: var(--primary-blue); }
+        nav button.active-nav { background: #eff6ff; color: var(--primary-blue); border-color: var(--secondary-blue); }
+
+        /* SECCIONES */
+        section { display: none; padding: 30px 20px; max-width: 1300px; margin: 0 auto; width: 100%; flex-grow: 1; animation: fadeIn 0.3s; }
+        section.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* PANTALLA DE INICIO - TARJETAS */
+        .card-container { background: white; padding: 50px; border-radius: 15px; box-shadow: 0 10px 25px rgba(0,0,0,0.05); text-align: center; margin-bottom: 20px;}
+        .home-title { color: var(--primary-blue); font-size: 2.5em; margin-bottom: 20px; }
+        .home-subtitle { color: #64748b; max-width: 800px; margin: 0 auto 40px; line-height: 1.6; font-size: 1.1em; }
+        .card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 25px; }
+        .info-card { background: #f8fafc; border: 1px solid var(--border); border-radius: 12px; padding: 30px; transition: 0.3s; display: flex; flex-direction: column; align-items: center; cursor: pointer; }
+        .info-card:hover { transform: translateY(-5px); box-shadow: 0 10px 20px rgba(0,0,0,0.05); border-color: var(--secondary-blue); background: white; }
+        .card-icon { font-size: 2.5em; margin-bottom: 15px; }
+        .card-name { font-weight: 700; color: var(--text); margin-bottom: 10px; font-size: 1.2em; text-align: center;}
+        .card-btn { width: 100%; padding: 12px; border-radius: 8px; border: none; font-weight: 700; cursor: pointer; transition: 0.3s; font-size: 0.9em; color: white; margin-top: 15px;}
+        .btn-sim { background: var(--primary-blue); }
+        .btn-teo { background: var(--secondary-blue); }
+        .btn-man { background: #475569; }
+
+        /* SIMULADOR LAYOUT */
+        .sim-wrapper { display: flex; flex-direction: column; gap: 20px; height: 80vh; min-height: 600px;}
+        .sim-body { display: grid; grid-template-columns: 320px 1fr; gap: 20px; flex-grow: 1; height: 100%; }
+        .controls-panel { background: white; padding: 25px; border-radius: 12px; border: 1px solid var(--border); display: flex; flex-direction: column; gap: 15px; overflow-y: auto; }
+        .vis-panel { background: #d0e8f2; border-radius: 12px; border: 1px solid var(--border); position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; flex-direction: column; }
+        
+        /* CANVASES */
+        #canvas-wrapper { position: relative; width: 100%; flex-grow: 1; min-height: 400px; display: flex; align-items: center; justify-content: center; }
+        #canvas3d, #canvas2d { width: 100%; height: 100%; position: absolute; top: 0; left: 0; display: none; cursor: crosshair;}
+        #canvas3d.active, #canvas2d.active { display: block; }
+
+        /* UI CONTROLS */
+        .ctrl-group { background: #f8fafc; padding: 15px; border-radius: 8px; border: 1px solid var(--border); }
+        .ctrl-group label { display: block; font-weight: bold; margin-bottom: 8px; font-size: 0.9em; color: var(--primary-blue); }
+        .ctrl-group select, .ctrl-group input[type="range"] { width: 100%; padding: 8px; border-radius: 6px; border: 1px solid #cbd5e1; }
+        .btn-action { width: 100%; padding: 12px; background: var(--secondary-blue); color: white; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; transition: 0.2s; margin-top: 5px; }
+        .btn-action:hover { background: var(--primary-blue); }
+        .btn-action:disabled { background: #cbd5e1; cursor: not-allowed; }
+        
+        .info-box { background: #fffbeb; border-left: 4px solid #f59e0b; padding: 12px; font-size: 0.85em; line-height: 1.5; margin-top: auto; }
+        .data-box { background: var(--primary-blue); color: white; padding: 15px; border-radius: 8px; font-family: monospace; font-size: 1.1em; transition: 0.3s; }
+
+        /* LUPA MICROESTRUCTURA */
+        #lupa-container { position: absolute; bottom: 20px; right: 20px; width: 200px; height: 200px; background: white; border: 4px solid var(--primary-blue); border-radius: 50%; overflow: hidden; display: none; box-shadow: 0 5px 15px rgba(0,0,0,0.3); z-index: 10;}
+        #lupa-canvas { width: 100%; height: 100%; background: #e2e8f0; }
+
+        /* SLIDER VERTICAL PARA DISPERSIÓN */
+        .slider-vertical { -webkit-appearance: none; width: 250px; height: 15px; background: #e2e8f0; border-radius: 8px; outline: none; transform: rotate(270deg); position: absolute; right: -40px; top: 50%; border: 2px solid #94a3b8; box-shadow: inset 0 2px 5px rgba(0,0,0,0.1); cursor: pointer; z-index: 10; }
+        .slider-vertical::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 25px; height: 25px; border-radius: 50%; background: var(--primary-blue); cursor: pointer; border: 3px solid white; box-shadow: 0 2px 5px rgba(0,0,0,0.3); }
+
+        /* CONTENEDOR DIAGRAMA Fe-C */
+        #diagrama-fe-c { width: 100%; height: 200px; padding: 10px; border-bottom: 2px solid #cbd5e1; background: white; text-align: center; z-index: 5; flex-shrink: 0; }
+
+        /* TEORIA LAYOUT */
+        .teo-layout { display: grid; grid-template-columns: 250px 1fr; gap: 20px; align-items: start; display: none;}
+        .teo-layout.active-teo { display: grid; }
+        .teo-sidebar { background: white; padding: 20px; border-radius: 12px; border: 1px solid var(--border); display: flex; flex-direction: column; gap: 10px; position: sticky; top: 80px; max-height: 80vh; overflow-y: auto;}
+        .teo-sidebar button { background: transparent; border: 1px solid var(--border); color: var(--text); padding: 12px; border-radius: 8px; cursor: pointer; font-weight: 600; text-align: left; transition: 0.2s; font-size: 0.9em; line-height: 1.2;}
+        .teo-sidebar button:hover, .teo-sidebar button.active-sub { background: #eff6ff; color: var(--primary-blue); border-color: var(--secondary-blue); }
+        .teo-content { background: white; padding: 40px; border-radius: 12px; border: 1px solid var(--border); line-height: 1.7; font-size: 1.05em; min-height: 600px;}
+        .teo-content h2 { color: var(--primary-blue); border-bottom: 2px solid #e2e8f0; padding-bottom: 15px; margin-top: 0; font-size: 2em;}
+        .teo-content h3 { color: var(--secondary-blue); margin-top: 30px; font-size: 1.5em; }
+        .teo-content p { color: #334155; margin-bottom: 20px; text-align: justify; }
+        .teo-content ul, .teo-content ol { color: #334155; margin-bottom: 20px; padding-left: 20px;}
+        .teo-content li { margin-bottom: 10px; }
+        .img-placeholder { background: #f8fafc; border: 2px dashed #cbd5e1; border-radius: 8px; padding: 20px; text-align: center; margin: 20px 0; }
+        .img-placeholder img { max-width: 100%; border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        .img-caption { text-align: center; font-size: 0.9em; color: #64748b; font-style: italic; margin-top: 10px; margin-bottom: 20px;}
+        .topic-section { display: none; animation: fadeIn 0.3s;}
+        .topic-section.active-topic { display: block; }
+        .ecuacion { text-align: center; font-size: 1.4em; font-family: 'Times New Roman', Times, serif; font-style: italic; background: #f1f5f9; padding: 15px; border-radius: 8px; border-left: 4px solid var(--secondary-blue); margin: 20px 0;}
+
+        /* MANUAL DE USO LAYOUT */
+        .man-layout { display: grid; grid-template-columns: 250px 1fr; gap: 20px; align-items: start; display: none;}
+        .man-layout.active-man { display: grid; }
+        .man-sidebar { background: white; padding: 20px; border-radius: 12px; border: 1px solid var(--border); display: flex; flex-direction: column; gap: 10px; position: sticky; top: 80px; }
+        .man-content { background: white; padding: 40px; border-radius: 12px; border: 1px solid var(--border); line-height: 1.7; font-size: 1.05em; min-height: 600px;}
+        .man-content h2 { color: var(--primary-blue); border-bottom: 2px solid #e2e8f0; padding-bottom: 15px; margin-top: 0; font-size: 2em;}
+        .man-content h3 { color: var(--secondary-blue); margin-top: 30px; font-size: 1.5em; }
+        .man-content p { color: #334155; margin-bottom: 20px; text-align: justify; }
+        .man-content ul { color: #334155; margin-bottom: 20px; padding-left: 20px;}
+        .man-content li { margin-bottom: 10px; }
+
+        footer { background-color: var(--primary-blue); color: white; text-align: center; padding: 20px; margin-top: auto; font-size: 0.9em;}
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>plataforma interactiva: Mecanismos de Endurecimiento</h1>
+        <p>Universidad Industrial de Santander | Ingeniería Metalúrgica</p>
+    </header>
+
+    <nav>
+        <button id="nav-inicio" onclick="showSection('inicio')" class="active-nav">🏠 Inicio</button>
+        <button id="nav-simuladores" onclick="showSection('simuladores')">🔬 Simulador</button>
+        <button id="nav-teoria" onclick="showSection('teoria')">📚 Teoría</button>
+        <button id="nav-manual" onclick="showSection('manual')">⚙️ Manual de Uso</button>
+    </nav>
+
+    <!-- INICIO -->
+    <section id="inicio" class="active">
+        <div class="card-container">
+            <h2 class="home-title">Software de simulación y aprendizaje</h2>
+            <p class="home-subtitle">Explora los 5 mecanismos fundamentales que bloquean el movimiento de dislocaciones para aumentar la resistencia de los metales.</p>
+            
+            <div class="card-grid">
+                <div class="info-card" style="cursor: default;">
+                    <div class="card-icon">🔬</div>
+                    <div class="card-name">Simulador</div>
+                    <button onclick="showSection('simuladores')" class="card-btn btn-sim">Abrir Simulador</button>
+                </div>
+                <div class="info-card" style="cursor: default;">
+                    <div class="card-icon">📚</div>
+                    <div class="card-name">Teoría</div>
+                    <button onclick="showSection('teoria')" class="card-btn btn-teo">Ver Teoría</button>
+                </div>
+                <div class="info-card" style="cursor: default;">
+                    <div class="card-icon">⚙️</div>
+                    <div class="card-name">Manual de Uso</div>
+                    <button onclick="showSection('manual')" class="card-btn btn-man">Leer Manual</button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- SIMULADORES -->
+    <section id="simuladores">
+        <div id="sim-menu" class="card-container" style="margin-top: 0; box-shadow: none; border: 1px solid var(--border);">
+            <h2 class="home-title" style="font-size: 2em;">Laboratorio Virtual</h2>
+            <p class="home-subtitle" style="margin-bottom: 30px;">Selecciona el mecanismo de endurecimiento que deseas simular.</p>
+            
+            <div class="card-grid">
+                <div class="info-card" onclick="loadMech('solucion')">
+                    <div class="card-icon">🧪</div>
+                    <div class="card-name">1. Solución Sólida</div>
+                </div>
+                <div class="info-card" onclick="loadMech('deformacion')">
+                    <div class="card-icon">⚙️</div>
+                    <div class="card-name">2. Deformación</div>
+                </div>
+                <div class="info-card" onclick="loadMech('envejecimiento')">
+                    <div class="card-icon">🔥</div>
+                    <div class="card-name">3. Envejecimiento</div>
+                </div>
+                <div class="info-card" onclick="loadMech('dispersion')">
+                    <div class="card-icon">❄️</div>
+                    <div class="card-name">4. Dispersión</div>
+                </div>
+                <div class="info-card" onclick="loadMech('grano')">
+                    <div class="card-icon">🧱</div>
+                    <div class="card-name">5. Tamaño de Grano</div>
+                </div>
+            </div>
+        </div>
+
+        <div id="sim-workspace" style="display: none;">
+            <div class="sim-wrapper">
+                <div class="sim-body">
+                    <div class="controls-panel" id="ui-panel"></div>
+                    <div class="vis-panel" id="vis-container">
+                        
+                        <!-- CONTENEDOR DIAGRAMA Fe-C -->
+                        <div id="diagrama-fe-c" style="display:none;">
+                            <div style="font-weight:bold; color:var(--primary-blue); margin-bottom:5px;">Diagrama Fe-Fe3C (Región de Aceros)</div>
+                            <svg width="100%" height="160" viewBox="0 0 400 160">
+                                <!-- Ejes -->
+                                <line x1="40" y1="140" x2="360" y2="140" stroke="black" stroke-width="2"/>
+                                <line x1="40" y1="20" x2="40" y2="140" stroke="black" stroke-width="2"/>
+                                <text x="200" y="155" font-size="11" text-anchor="middle">Composición (% Carbono)</text>
+                                <text x="12" y="80" font-size="11" transform="rotate(-90 12,80)" text-anchor="middle">Temp (°C)</text>
+                                
+                                <!-- Temperaturas -->
+                                <text x="35" y="143" font-size="10" text-anchor="end">400</text>
+                                <text x="35" y="85" font-size="10" text-anchor="end" fill="#ef4444">727</text>
+                                <text x="35" y="52" font-size="10" text-anchor="end">910</text>
+                                <text x="35" y="24" font-size="10" text-anchor="end">1100</text>
+
+                                <!-- Carbonos -->
+                                <text x="40" y="135" font-size="10" text-anchor="middle">0.0</text>
+                                <text x="48" y="148" font-size="8" text-anchor="middle">0.02</text>
+                                <text x="155.1" y="135" font-size="10" text-anchor="middle" fill="#ef4444">0.76</text>
+                                <text x="360" y="135" font-size="10" text-anchor="middle">2.11</text>
+
+                                <!-- Línea A1 (727°C) -->
+                                <line x1="40" y1="85" x2="360" y2="85" stroke="#ef4444" stroke-width="2" stroke-dasharray="4,4"/>
+                                
+                                <!-- Zona Ferrita (alpha) VISIBLE -->
+                                <line x1="40" y1="52" x2="48" y2="85" stroke="#0f172a" stroke-width="2" />
+                                <line x1="48" y1="85" x2="40" y2="140" stroke="#0f172a" stroke-width="2" />
+
+                                <!-- Línea A3 -->
+                                <line x1="40" y1="52" x2="155.1" y2="85" stroke="#0f172a" stroke-width="2"/>
+                                <!-- Línea Acm -->
+                                <line x1="155.1" y1="85" x2="360" y2="11" stroke="#0f172a" stroke-width="2"/>
+
+                                <!-- Zonas de Fase -->
+                                <text x="200" y="45" font-size="16" fill="#1e3a8a" font-weight="bold" text-anchor="middle">Austenita (γ)</text>
+                                <text x="32" y="70" font-size="10" fill="#1e3a8a" font-weight="bold">α</text>
+                                
+                                <!-- Etiquetas de Zona Bifásica -->
+                                <text x="100" y="65" font-size="11" fill="#475569" font-weight="bold" text-anchor="middle">γ + α</text>
+                                <text x="250" y="65" font-size="11" fill="#475569" font-weight="bold" text-anchor="middle">γ + Fe3C</text>
+
+                                <text x="96" y="115" font-size="11" fill="#475569" font-weight="bold" text-anchor="middle">α + Perlita</text>
+                                <text x="256" y="115" font-size="11" fill="#475569" font-weight="bold" text-anchor="middle">Fe3C + Perlita</text>
+
+                                <!-- Indicador Dinámico -->
+                                <line id="cooling-line" x1="155.1" y1="20" x2="155.1" y2="140" stroke="#3b82f6" stroke-width="1.5" stroke-dasharray="3,3"/>
+                                <circle id="cooling-dot" cx="155.1" cy="37" r="6" fill="#3b82f6" stroke="white" stroke-width="2"/>
+                            </svg>
+                        </div>
+
+                        <div id="canvas-wrapper">
+                            <div id="canvas3d"></div>
+                            <canvas id="canvas2d"></canvas>
+                            
+                            <div id="lupa-container">
+                                <canvas id="lupa-canvas"></canvas>
+                                <input type="range" id="lupa-zoom" min="0.5" max="3" step="0.1" value="1" title="Zoom" style="position:absolute; top:8px; right:8px; width:70px; z-index:11;">
+                                <div style="position:absolute; bottom:5px; width:100%; text-align:center; font-size:12px; font-weight:bold; background:rgba(255,255,255,0.7); pointer-events:none;">Microestructura</div>
+                            </div>
+
+                            <input type="range" id="disp-termometro" class="slider-vertical" min="400" max="1100" value="1000" step="1" style="display:none;" oninput="updateDispersion()">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- MEGA SECCIÓN DE TEORÍA -->
+    <section id="teoria">
+        <!-- Menú Principal de Teoría -->
+        <div id="teo-menu" class="card-container" style="margin-top: 0; box-shadow: none; border: 1px solid var(--border);">
+            <h2 class="home-title" style="font-size: 2em;">Fundamentos Metalúrgicos</h2>
+            <p class="home-subtitle" style="margin-bottom: 30px;">Selecciona un mecanismo para explorar su base teórica, termodinámica y aplicaciones.</p>
+            
+            <div class="card-grid">
+                <div class="info-card" onclick="loadTeoria('solucion')">
+                    <div class="card-icon">🧪</div>
+                    <div class="card-name">1. Solución Sólida</div>
+                </div>
+                <div class="info-card" onclick="loadTeoria('deformacion')">
+                    <div class="card-icon">⚙️</div>
+                    <div class="card-name">2. Deformación</div>
+                </div>
+                <div class="info-card" onclick="loadTeoria('envejecimiento')">
+                    <div class="card-icon">🔥</div>
+                    <div class="card-name">3. Envejecimiento</div>
+                </div>
+                <div class="info-card" onclick="loadTeoria('dispersion')">
+                    <div class="card-icon">❄️</div>
+                    <div class="card-name">4. Dispersión</div>
+                </div>
+                <div class="info-card" onclick="loadTeoria('grano')">
+                    <div class="card-icon">🧱</div>
+                    <div class="card-name">5. Tamaño de Grano</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- WORKSPACE DE TEORIA: SOLUCION SOLIDA -->
+        <div id="teo-ws-solucion" class="teo-layout">
+            <div class="teo-sidebar">
+                <button class="btn-action" style="background:#64748b; margin-bottom: 10px; color:white;" onclick="backToTeoMenu()">🔙 Menú de Teoría</button>
+                <button id="btn-sol-def" class="active-sub" onclick="showTopic('solucion', 'def')">1. Definición y Termodinámica</button>
+                <button id="btn-sol-tipos" onclick="showTopic('solucion', 'tipos')">2. Tipos de Solución Sólida</button>
+                <button id="btn-sol-hume" onclick="showTopic('solucion', 'hume')">3. Reglas de Hume-Rothery</button>
+                <button id="btn-sol-misfit" onclick="showTopic('solucion', 'misfit')">4. El Concepto de Misfit</button>
+                <button id="btn-sol-inter" onclick="showTopic('solucion', 'inter')">5. Interacción con Dislocaciones</button>
+                <button id="btn-sol-math" onclick="showTopic('solucion', 'math')">6. Modelo Matemático</button>
+                <button id="btn-sol-cottrell" onclick="showTopic('solucion', 'cottrell')">7. Atmósferas de Cottrell</button>
+                <button id="btn-sol-app" onclick="showTopic('solucion', 'app')">8. Aplicaciones Industriales</button>
+            </div>
+            <div class="teo-content">
+                <div id="solucion-def" class="topic-section active-topic">
+                    <h2>1. Definición y Base Termodinámica</h2>
+                    <p>El endurecimiento por solución sólida es un fenómeno metalúrgico donde la introducción intencional de defectos puntuales (átomos de soluto) en una red cristalina base (matriz o solvente) produce un incremento sistemático en el límite elástico y la resistencia a la tracción del material.</p>
+                    <p>Desde la <strong>termodinámica estadística</strong>, la formación de una solución sólida se rige por la minimización de la Energía Libre de Gibbs (G = H - TS). La disolución de solutos siempre aumenta la entropía de mezcla (&Delta;S<sub>mix</sub> &gt; 0), lo que favorece la formación de la solución. Sin embargo, la entalpía de mezcla (&Delta;H<sub>mix</sub>) puede ser positiva (desfavorable) si la distorsión elástica de la red es muy alta, lo que define el límite de solubilidad.</p>
+                </div>
+                <div id="solucion-tipos" class="topic-section">
+                    <h2>2. Tipos de Solución Sólida</h2>
+                    <p>Existen dos geometrías cristalográficas fundamentales para acomodar átomos ajenos en una red metálica, dependiendo primordialmente de los diámetros atómicos relativos:</p>
+                    <ul>
+                        <li><strong>Solución Sólida Sustitucional:</strong> Los átomos de soluto toman directamente el lugar (nodos cristalográficos) de los átomos del solvente. Esto ocurre cuando los radios atómicos son similares (&Delta;r &lt; 15%). El sistema Cobre-Níquel (Cu-Ni) es el ejemplo por excelencia, formando una solución continua (isomorfa) del 0 al 100%.</li>
+                        <li><strong>Solución Sólida Intersticial:</strong> Los átomos de soluto son lo suficientemente pequeños para alojarse en los huecos o intersticios (tetraédricos u octaédricos) de la red del solvente. Elementos comunes son Carbono, Nitrógeno, Boro e Hidrógeno. En la Austenita (Fe FCC), el Carbono ocupa los sitios octaédricos.</li>
+                    </ul>
+                    <div class="img-placeholder">
+                        <img src="http://blog.utp.edu.co/metalografia/files/2011/05/Imagen1.png" alt="Material puro vs solución intersticial y sustitucional">
+                    </div>
+                    <div class="img-caption">Imagen 1: Diferencia entre material puro (Átomos disolventes A) y los dos tipos de solución sólida con el átomo soluto (B): intersticial y sustitucional.</div>
+                </div>
+                <div id="solucion-hume" class="topic-section">
+                    <h2>3. Reglas de Hume-Rothery</h2>
+                    <p>Para predecir si dos elementos exhibirán alta solubilidad mutua (formando una solución sólida extensa), el metalurgista William Hume-Rothery formuló cuatro reglas empíricas fundamentales:</p>
+                    <ol>
+                        <li><strong>Factor de Tamaño Atómico:</strong> La diferencia entre los radios atómicos debe ser menor al 15%. Si es mayor, la energía elástica de distorsión forzará la precipitación de una segunda fase.</li>
+                        <li><strong>Estructura Cristalina:</strong> Para isomorfismo total, ambos metales puros deben poseer la misma red de Bravais (ej. ambos FCC).</li>
+                        <li><strong>Electronegatividad:</strong> Deben poseer afinidad química similar. Diferencias altas de electronegatividad favorecen la formación de compuestos intermetálicos de estequiometría fija en lugar de soluciones desordenadas.</li>
+                        <li><strong>Efecto de Valencia Relativa:</strong> Un metal solvente disolverá con mayor facilidad a un soluto de mayor valencia que a uno de menor valencia.</li>
+                    </ol>
+                </div>
+                <div id="solucion-misfit" class="topic-section">
+                    <h2>4. El Concepto de Misfit (Desajuste)</h2>
+                    <p>El endurecimiento no proviene simplemente de la presencia del soluto, sino del <strong>campo de tensión elástica</strong> que este genera al no encajar perfectamente en el volumen asignado por la matriz. A esto se le llama desajuste o <em>Misfit</em>.</p>
+                    <ul>
+                        <li><strong>Misfit de Tamaño (&epsilon;<sub>a</sub>):</strong> Mide la deformación volumétrica. Un átomo sustitucional grande empuja a sus vecinos, creando un campo de compresión. Un átomo pequeño los atrae, creando un campo de tracción.</li>
+                        <li><strong>Misfit de Módulo (&epsilon;<sub>G</sub>):</strong> El átomo de soluto altera la rigidez local de los enlaces interatómicos, modificando el módulo de cizalladura (G) en su vecindad.</li>
+                    </ul>
+                    <div class="img-placeholder">
+                        <img src="https://image.slidesharecdn.com/asestructurasmiller-defectos-160427010343/85/estructuras-miller-defectos-21-320.jpg" alt="Deformación de red por solutos">
+                    </div>
+                    <div class="img-caption">Imagen 2: Deformación de la red cristalina causada por un átomo sustitucional frente a uno intersticial. Se aprecia que el defecto intersticial genera una distorsión de red notablemente mayor.</div>
+                </div>
+                <div id="solucion-inter" class="topic-section">
+                    <h2>5. Interacción con Dislocaciones</h2>
+                    <p>Las dislocaciones (defectos lineales) poseen sus propios campos de tensión. Por ejemplo, una dislocación de borde tiene una zona comprimida arriba de su plano de deslizamiento y una zona traccionada debajo.</p>
+                    <p>La termodinámica requiere minimizar la energía total. Por tanto, un átomo de soluto grande (que genera compresión) migrará hacia la zona traccionada de la dislocación, "encajando" perfectamente y neutralizando mutuamente sus tensiones. Una vez que el soluto ancla a la dislocación, se requiere un esfuerzo cortante crítico (límite elástico) mucho mayor para "arrancar" la dislocación de su anclaje y permitir la deformación plástica.</p>
+                </div>
+                <div id="solucion-math" class="topic-section">
+                    <h2>6. Modelo Matemático (Mott-Nabarro)</h2>
+                    <p>Los modelos físicos de Mott-Nabarro y Fleischer proponen que la fricción de la red aumenta proporcionalmente a la raíz cuadrada de la concentración atómica de soluto, asumiendo un modelo de interacción elástica diluida.</p>
+                    <p>La formulación fundamental de endurecimiento por solución sólida (&Delta;&tau;<sub>ss</sub>) es:</p>
+                    <div class="ecuacion">
+                        &Delta;&tau;<sub>ss</sub> = G &middot; &epsilon; &middot; c<sup>1/2</sup>
+                    </div>
+                    <p>Donde:</p>
+                    <ul>
+                        <li><strong>G</strong>: Módulo de corte de la matriz.</li>
+                        <li><strong>&epsilon;</strong>: Parámetro de desajuste total (función de &epsilon;<sub>a</sub> y &epsilon;<sub>G</sub>).</li>
+                        <li><strong>c</strong>: Concentración atómica del soluto.</li>
+                    </ul>
+                </div>
+                <div id="solucion-cottrell" class="topic-section">
+                    <h2>7. Atmósferas de Cottrell y Envejecimiento por Deformación</h2>
+                    <p>En las soluciones sólidas intersticiales (ej. Carbono en Hierro BCC), la distorsión del hueco intersticial no es simétrica, sino fuertemente tetragonal. Esto interactúa violentamente tanto con dislocaciones de borde como helicoidales.</p>
+                    <p>Los átomos de carbono se segregan masivamente hacia el núcleo de las dislocaciones formando densas nubes llamadas <strong>Atmósferas de Cottrell</strong>. Este anclaje es extremo, provocando el famoso fenómeno de "Límite de Fluencia Superior e Inferior" (Yield Point Phenomenon). Al aplicar tensión, el material resiste elásticamente hasta un límite superior, donde las dislocaciones logran "arrancarse" de la atmósfera, el esfuerzo cae de golpe al límite inferior, y la deformación plástica continua.</p>
+                </div>
+                <div id="solucion-app" class="topic-section">
+                    <h2>8. Aplicaciones Industriales</h2>
+                    <p>El endurecimiento por solución sólida se usa cuando se requiere aumentar la resistencia sin sacrificar conductividad o cuando los tratamientos térmicos son inviables:</p>
+                    <div class="img-placeholder">
+                        <img src="https://tse3.mm.bing.net/th/id/OIP.pq6UlcjV3MGuF1tkPdCUUQHaD4?pid=Api&P=0&h=180" alt="Cobre, Bronce y Latón">
+                    </div>
+                    <div class="img-caption">Imagen 3: Comparación visual entre el Cobre puro (izquierda), Bronce (centro, Cu-Sn) y Latón (derecha, Cu-Zn), aleaciones endurecidas por solución sólida.</div>
+                    
+                    <ul>
+                        <li><strong>Latón (Cu-Zn) y Bronce (Cu-Sn):</strong> Aleaciones históricas donde adiciones de Zinc o Estaño al Cobre mejoran masivamente la resistencia mecánica y la maquinabilidad respecto al cobre puro.</li>
+                        <li><strong>Acero Inoxidable Austenítico (Serie 300):</strong> Utiliza Nitrógeno (N) como potente endurecedor intersticial en la matriz de Níquel-Cromo-Hierro, elevando el límite elástico.</li>
+                        <li><strong>Aleaciones de Joyería:</strong> El oro de 18K o 14K utiliza plata y cobre en solución sólida para evitar que las joyas se deformen plásticamente con el uso diario (el oro 24K es demasiado blando).</li>
+                    </ul>
+                    <div class="img-placeholder">
+                        <img src="https://i.pinimg.com/originals/36/02/cf/3602cf4dc034d95a894a20b03805afd1.jpg" alt="Joyas de oro 18K">
+                    </div>
+                    <div class="img-caption">Imagen 4: Joyas de oro de 18 quilates, una de las aplicaciones cotidianas más representativas del endurecimiento por solución sólida.</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- WORKSPACE DE TEORIA: DEFORMACION -->
+        <div id="teo-ws-deformacion" class="teo-layout">
+            <div class="teo-sidebar">
+                <button class="btn-action" style="background:#64748b; margin-bottom: 10px; color:white;" onclick="backToTeoMenu()">🔙 Menú de Teoría</button>
+                <button id="btn-def-def" class="active-sub" onclick="showTopic('deformacion', 'def')">1. Definición (Trabajo en Frío)</button>
+                <button id="btn-def-dis" onclick="showTopic('deformacion', 'dis')">2. Tipos de Dislocaciones</button>
+                <button id="btn-def-frank" onclick="showTopic('deformacion', 'frank')">3. Fuentes de Frank-Read</button>
+                <button id="btn-def-math" onclick="showTopic('deformacion', 'math')">4. La Ecuación de Taylor</button>
+                <button id="btn-def-curva" onclick="showTopic('deformacion', 'curva')">5. Ley de Hollomon</button>
+                <button id="btn-def-termo" onclick="showTopic('deformacion', 'termo')">6. Termodinámica del Recocido</button>
+                <button id="btn-def-recup" onclick="showTopic('deformacion', 'recup')">7. Etapas de Recristalización</button>
+                <button id="btn-def-app" onclick="showTopic('deformacion', 'app')">8. Aplicaciones Industriales</button>
+            </div>
+            <div class="teo-content">
+                <div id="deformacion-def" class="topic-section active-topic">
+                    <h2>1. Definición y Trabajo en Frío (Acritud)</h2>
+                    <p>El endurecimiento por deformación, comúnmente llamado trabajo en frío o acritud (Strain Hardening), es el aumento de la resistencia mecánica y la dureza de un metal debido exclusivamente a su deformación plástica a temperaturas homólogas bajas (T &lt; 0.3 T<sub>m</sub>).</p>
+                    <p>Durante procesos macroscópicos como laminación o trefilado, el material cambia de forma. A diferencia del trabajo en caliente, el trabajo en frío no permite que el material repare sus defectos, acumulando tensiones en su interior y modificando severamente la forma de los granos.</p>
+                    <div class="img-placeholder">
+                        <img src="https://tse1.mm.bing.net/th/id/OIP._d98y7n2uglM3BBe04--fQHaE8?pid=Api&P=0&h=180" alt="Laminado en frío">
+                    </div>
+                    <div class="img-caption">Imagen 1: Proceso industrial de laminado en frío, donde el metal se endurece al pasar entre los rodillos.</div>
+                </div>
+                <div id="deformacion-dis" class="topic-section">
+                    <h2>2. Tipos de Dislocaciones y Dinámica</h2>
+                    <p>La plasticidad en metales ocurre por el deslizamiento progresivo de defectos cristalinos lineales llamados dislocaciones. Existen principalmente dos tipos básicos y una combinación de ambos:</p>
+                    <ul>
+                        <li><strong>Dislocación de Borde (Arista):</strong> Consiste en un semiplano extra de átomos insertado en la red. El vector de Burgers es perpendicular a la línea de dislocación.</li>
+                    </ul>
+                    <div class="img-placeholder">
+                        <img src="http://2.bp.blogspot.com/_lkPAgLnhwz4/S_vqJPdkuUI/AAAAAAAAACM/AOWpCIpL1ds/w1200-h630-p-k-nu/Disloc2.JPG" alt="Dislocación de borde">
+                    </div>
+                    <div class="img-caption">Imagen 2: Esquema reticular simulando una dislocación de borde.</div>
+                    
+                    <ul>
+                        <li><strong>Dislocación Helicoidal (Tornillo):</strong> La red se desgarra y se desplaza un paso atómico a lo largo de un eje. El vector de Burgers es paralelo a la línea de dislocación.</li>
+                    </ul>
+                    <div class="img-placeholder">
+                        <img src="https://support.esss.com/hc/article_attachments/28967613759892" alt="Borde vs Tornillo">
+                    </div>
+                    <div class="img-caption">Imagen 3: Comparativa volumétrica entre una dislocación de borde y una de tornillo.</div>
+                    
+                    <ul>
+                        <li><strong>Dislocación Mixta:</strong> En la realidad, las líneas de dislocación suelen ser curvas y exhibir componentes tanto de borde como de tornillo simultáneamente.</li>
+                    </ul>
+                    <div class="img-placeholder">
+                        <img src="https://1.bp.blogspot.com/-mscSiAHa7P4/X6jPLpt4abI/AAAAAAAAyuo/35QiY2l2PgkhqytDHdBImsNoSWWMFz39gCLcBGAsYHQ/s0/TERCERO.png" alt="Dislocación Mixta">
+                    </div>
+                    <div class="img-caption">Imagen 4: Esquema tridimensional de dislocaciones mixtas en el interior del cristal.</div>
+                    <p>A medida que la red se deforma, estas dislocaciones chocan, se intersecan y forman un rígido "bosque de dislocaciones".</p>
+                </div>
+                <div id="deformacion-frank" class="topic-section">
+                    <h2>3. Multiplicación: Fuentes de Frank-Read</h2>
+                    <p>Si las dislocaciones salen a la superficie libre, el cristal debería quedarse sin ellas. Sin embargo, se multiplican gracias al mecanismo de <strong>Frank-Read</strong>. Cuando una dislocación está anclada en dos puntos nodales y se le aplica un esfuerzo cortante (&tau;), la línea se curva.</p>
+                    <p>Al curvarse lo suficiente hasta formar un semicírculo crítico, la dislocación colapsa sobre sí misma, emitiendo un lazo de dislocación circular perfecto que se expande hacia el exterior, dejando la línea original regenerada entre los dos puntos de anclaje.</p>
+                </div>
+                <div id="deformacion-math" class="topic-section">
+                    <h2>4. La Ecuación Universal de Taylor</h2>
+                    <p>La física del endurecimiento por deformación se basa en la repulsión elástica entre los campos de tensión de las dislocaciones. Cuanto más cerca están unas de otras (mayor densidad, &rho;), mayor es el esfuerzo necesario.</p>
+                    <p>Sir G.I. Taylor formuló la ecuación fundamental que vincula el esfuerzo de fluencia instantáneo (&tau;) con la raíz cuadrada de la densidad de dislocaciones (&rho;):</p>
+                    <div class="ecuacion">
+                        &tau; = &tau;<sub>0</sub> + &alpha; &middot; G &middot; b &middot; &radic;&rho;
+                    </div>
+                    <p>Donde:</p>
+                    <ul>
+                        <li><strong>&tau;<sub>0</sub></strong>: Fricción intrínseca de Peierls-Nabarro de la red pura.</li>
+                        <li><strong>&alpha;</strong>: Constante de interacción elástica de las dislocaciones.</li>
+                        <li><strong>G</strong>: Módulo elástico al corte.</li>
+                        <li><strong>b</strong>: Magnitud del vector de Burgers.</li>
+                    </ul>
+                </div>
+                <div id="deformacion-curva" class="topic-section">
+                    <h2>5. Ley Fenomenológica de Hollomon</h2>
+                    <p>A nivel de ingeniería, la densidad de dislocaciones es difícil de medir. En su lugar, se utiliza la relación entre el esfuerzo verdadero (&sigma;<sub>T</sub>) y la deformación plástica verdadera (&epsilon;<sub>T</sub>).</p>
+                    <p>La zona de flujo plástico se modela mediante la Ley de Hollomon:</p>
+                    <div class="ecuacion">
+                        &sigma;<sub>T</sub> = K &middot; (&epsilon;<sub>T</sub>)<sup>n</sup>
+                    </div>
+                    <p>Donde <strong>K</strong> es el coeficiente de resistencia y <strong>n</strong> es el exponente de endurecimiento por deformación. Un valor de n = 0 indica un material sin endurecimiento, mientras que valores altos indican gran capacidad de endurecerse antes de fallar.</p>
+                </div>
+                <div id="deformacion-termo" class="topic-section">
+                    <h2>6. Termodinámica del Recocido y Trabajo en Caliente</h2>
+                    <p>Un material trabajado en frío se encuentra en un estado inestable. Gran parte del trabajo mecánico queda almacenado como energía de deformación elástica.</p>
+                    <p>Si deformamos el metal a alta temperatura (Trabajo en Caliente), el material se repara y ablanda al mismo tiempo que se deforma. La energía térmica ayuda a que los granos recristalicen de forma dinámica.</p>
+                    <div class="img-placeholder">
+                        <img src="https://blog.laminasyaceros.com/hs-fs/hubfs/JORDAN%20P/small.jpg?width=3171&name=small.jpg" alt="Laminado en caliente">
+                    </div>
+                    <div class="img-caption">Imagen 5: Proceso industrial de laminado en caliente, donde el metal incandescente se deforma sin acumular acritud debido a la recristalización dinámica.</div>
+                </div>
+                <div id="deformacion-recup" class="topic-section">
+                    <h2>7. Etapas: Recuperación y Recristalización</h2>
+                    <p>El proceso de recocido o trabajo en caliente evita la acumulación del bosque de dislocaciones mediante etapas de restauración:</p>
+                    <div class="img-placeholder">
+                        <img src="https://wzppgi.com/wp-content/uploads/2022/04/Hot-Rolling-Process.jpg" alt="Recristalización en laminado en caliente">
+                    </div>
+                    <div class="img-caption">Imagen 6: Esquema de recristalización durante el laminado en caliente. Los granos se deforman pero nuevos granos equiaxiales nacen inmediatamente para aliviar la tensión.</div>
+                    
+                    <p>En contraste, si observamos el trabajo en frío sin recocido, los granos se alargan progresivamente y las dislocaciones no tienen energía térmica para aniquilarse.</p>
+                    
+                    <div class="img-placeholder">
+                        <img src="https://wzppgi.com/wp-content/uploads/2022/04/Cold-Rolling-Process.jpg" alt="Alargamiento de grano en frío">
+                    </div>
+                    <div class="img-caption">Imagen 7: Esquema del alargamiento progresivo del grano en un laminado en frío, acumulando tensión y endurecimiento severo.</div>
+                </div>
+                <div id="deformacion-app" class="topic-section">
+                    <h2>8. Aplicaciones Industriales</h2>
+                    <p>El endurecimiento por acritud es la base de las manufacturas de metales no tratables térmicamente:</p>
+                    <ul>
+                        <li><strong>Conformado en frío:</strong> Doblado y estampado de chapas para carrocerías de autos y electrodomésticos, aportando rigidez estructural.</li>
+                    </ul>
+                    <div class="img-placeholder">
+                        <img src="https://ferrosplanes.com/wp-content/uploads/2023/06/doblado-metales-1.jpg" alt="Conformado de lámina">
+                    </div>
+                    <div class="img-caption">Imagen 8: Conformado de una lámina metálica en frío. Las zonas dobladas quedan permanentemente endurecidas por acritud.</div>
+                    
+                    <ul>
+                        <li><strong>Trefilado de Cables:</strong> El cobre y el acero alcanzan resistencias tensiles brutales al ser extruidos (trefilados) a través de matrices reductoras.</li>
+                    </ul>
+                    <div class="img-placeholder">
+                        <img src="https://calorxfrio.com.mx/wp-content/uploads/2022/08/Trefilado-de-Alambre-o-Cable-caloxfrio-1024x576.jpg" alt="Trefilado">
+                    </div>
+                    <div class="img-caption">Imagen 9: Trefilado de alambre continuo. La severa reducción de área alinea y multiplica millones de dislocaciones endureciendo el cable.</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- WORKSPACE DE TEORIA: ENVEJECIMIENTO -->
+        <div id="teo-ws-envejecimiento" class="teo-layout">
+            <div class="teo-sidebar">
+                <button class="btn-action" style="background:#64748b; margin-bottom: 10px; color:white;" onclick="backToTeoMenu()">🔙 Menú de Teoría</button>
+                <button id="btn-env-def" class="active-sub" onclick="showTopic('envejecimiento', 'def')">1. Concepto y Prerrequisito</button>
+                <button id="btn-env-termo" onclick="showTopic('envejecimiento', 'termo')">2. Termodinámica (Diagrama de Fases)</button>
+                <button id="btn-env-trat" onclick="showTopic('envejecimiento', 'trat')">3. Tratamientos Térmicos (Etapas)</button>
+                <button id="btn-env-nuc" onclick="showTopic('envejecimiento', 'nuc')">4. Nucleación y Fases Transitorias</button>
+                <button id="btn-env-coh" onclick="showTopic('envejecimiento', 'coh')">5. El Rol Crítico de la Coherencia</button>
+                <button id="btn-env-kelly" onclick="showTopic('envejecimiento', 'kelly')">6. Mecanismo de Corte (Kelly-Fine)</button>
+                <button id="btn-env-orowan" onclick="showTopic('envejecimiento', 'orowan')">7. Lazo de Orowan y Sobreenvejecimiento</button>
+                <button id="btn-env-app" onclick="showTopic('envejecimiento', 'app')">8. Aplicaciones Aeroespaciales</button>
+            </div>
+            <div class="teo-content">
+                <div id="envejecimiento-def" class="topic-section active-topic">
+                    <h2>1. Concepto y Prerrequisito Metalúrgico</h2>
+                    <p>El endurecimiento por precipitación (o Envejecimiento) consiste en la precipitación controlada de una fina dispersión de partículas de segunda fase de tamaño nanométrico que bloquean el movimiento de las dislocaciones en aleaciones no ferrosas.</p>
+                    <p>El prerrequisito absoluto es que <strong>la solubilidad sólida del soluto en la matriz debe disminuir drásticamente al descender la temperatura</strong>. Esto se evidencia en diagramas con una región monofásica ancha a alta temperatura y una región bifásica a baja temperatura.</p>
+                    <div class="img-placeholder">
+                        <img src="https://www.mdpi.com/metals/metals-13-01410/article_deploy/html/images/metals-13-01410-g001.png" alt="Diagrama de Fases Al-Mg">
+                    </div>
+                    <div class="img-caption">Imagen 1: Diagrama de fases Al-Mg. Nótese la extensa zona de solubilidad sólida a altas temperaturas y cómo la línea de solvus decrece, abriendo una gran zona bifásica a baja temperatura.</div>
+                </div>
+                <div id="envejecimiento-termo" class="topic-section">
+                    <h2>2. Termodinámica: El Diagrama de Fases</h2>
+                    <p>El sistema clásico universal de estudio es el Aluminio-Cobre (Al-Cu). La máxima solubilidad del Cu en Al ocurre a la temperatura eutéctica (548&deg;C), disolviendo hasta un 5.65% en peso. A temperatura ambiente, la solubilidad térmica cae a casi cero.</p>
+                    <div class="img-placeholder">
+                        <img src="https://personal.us.es/purban/diagrama/diagramas/Al-Cu.jpg" alt="Diagrama Al-Cu">
+                    </div>
+                    <div class="img-caption">Imagen 2: Región rica en Aluminio del Diagrama de Fases Al-Cu, la base del Duraluminio.</div>
+                </div>
+                <div id="envejecimiento-trat" class="topic-section">
+                    <h2>3. Ciclo del Tratamiento Térmico</h2>
+                    <p>Para manipular la cinética se ejecuta el ciclo trifásico: Solubilización (calentamiento a zona monofásica), Temple (enfriamiento abrupto para congelar la difusión y crear una solución sólida sobresaturada), y finalmente el Envejecimiento (calentamiento ligero para precipitar de forma controlada).</p>
+                </div>
+                <div id="envejecimiento-nuc" class="topic-section">
+                    <h2>4. Nucleación y Fases Transitorias</h2>
+                    <p>La precipitación pasa por fases metaestables transitorias para minimizar la barrera de energía.</p>
+                    <p>Secuencia cinética: SSSS &rarr; Zonas GP &rarr; &theta;'' &rarr; &theta;' &rarr; &theta; (fase estable)</p>
+                    <div class="img-placeholder">
+                        <img src="https://fabricacionindustrial.com/wp-content/uploads/2024/01/Envejecimiento-o-Precipitacion-Optimizacion-de-la-Resistencia-en-Procesos-de-Fabricacion-Industrial-1024x576.jpg" alt="Esquema solubilidad y precipitados">
+                    </div>
+                    <div class="img-caption">Imagen 3: Esquema de la evolución microestructural donde el soluto precipita paulatinamente formando partículas nanométricas dispersas que bloquean la matriz.</div>
+                </div>
+                <div id="envejecimiento-coh" class="topic-section">
+                    <h2>5. El Rol Crítico de la Coherencia Cristalográfica</h2>
+                    <p>El endurecimiento proviene de la <strong>coherencia</strong> entre redes cristalinas. Los precipitados iniciales son coherentes, manteniendo continuidad geométrica con la matriz pero forzándola a estirarse, creando campos de tensión elástica de largo alcance que repelen a las dislocaciones.</p>
+                    <p>En el sobreenvejecimiento, los precipitados se vuelven tan grandes que rompen la coherencia en la interfaz, perdiendo el campo de tensión a distancia.</p>
+                </div>
+                <div id="envejecimiento-kelly" class="topic-section">
+                    <h2>6. Mecanismo de Corte (Kelly-Fine)</h2>
+                    <p>Cuando los precipitados son muy pequeños y coherentes, las dislocaciones logran "cortarlos" o rebanarlos por la mitad al avanzar. La resistencia requerida para este corte aumenta a medida que la partícula crece durante las primeras fases del envejecimiento.</p>
+                    <div class="ecuacion">
+                        &tau;<sub>corte</sub> &propto; c &middot; r<sup>1/2</sup>
+                    </div>
+                </div>
+                <div id="envejecimiento-orowan" class="topic-section">
+                    <h2>7. Mecanismo de Orowan y Sobreenvejecimiento</h2>
+                    <p>Al llegar a la fase incoherente estable (&theta;), las partículas son demasiado gruesas y duras para ser cortadas. La dislocación se arquea en el espacio libre (L) entre precipitados vecinos y deja un "Lazo de Orowan" al pasar.</p>
+                    <div class="ecuacion">
+                        &tau;<sub>Orowan</sub> = &tau;<sub>0</sub> + (G &middot; b) / (L - 2r)
+                    </div>
+                </div>
+                <div id="envejecimiento-app" class="topic-section">
+                    <h2>8. Aplicaciones Aeroespaciales</h2>
+                    <p>Este mecanismo revolucionó la aeronáutica. Aleaciones como el Duraluminio (Serie 2000, Al-Cu-Mg) y las aleaciones de Zinc (Serie 7000) logran resistencia de acero con el peso del aluminio, usadas exhaustivamente en remaches y fuselajes.</p>
+                    <div class="img-placeholder">
+                        <img src="https://st4.depositphotos.com/20524830/26340/i/1600/depositphotos_263408676-stock-photo-rivets-part-airplane-wing-fuselage.jpg" alt="Remaches de avión">
+                    </div>
+                    <div class="img-caption">Imagen 4: Remaches de grado aeroespacial en el fuselaje de un avión, fabricados típicamente con aleaciones de aluminio envejecidas artificialmente (T6).</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- WORKSPACE DE TEORIA: DISPERSION -->
+        <div id="teo-ws-dispersion" class="teo-layout">
+            <div class="teo-sidebar">
+                <button class="btn-action" style="background:#64748b; margin-bottom: 10px; color:white;" onclick="backToTeoMenu()">🔙 Menú de Teoría</button>
+                <button id="btn-disp-def" class="active-sub" onclick="showTopic('dispersion', 'def')">1. Diferencia con Precipitación</button>
+                <button id="btn-disp-incomp" onclick="showTopic('dispersion', 'incomp')">2. Incompatibilidad y Topología</button>
+                <button id="btn-disp-mezcla" onclick="showTopic('dispersion', 'mezcla')">3. Regla de las Mezclas</button>
+                <button id="btn-disp-frenado" onclick="showTopic('dispersion', 'frenado')">4. Lazo y Espaciamiento (Orowan)</button>
+                <button id="btn-disp-ods" onclick="showTopic('dispersion', 'ods')">5. Aleaciones ODS y Polvos</button>
+                <button id="btn-disp-acero" onclick="showTopic('dispersion', 'acero')">6. Termodinámica del Acero Perlítico</button>
+                <button id="btn-disp-micro" onclick="showTopic('dispersion', 'micro')">7. Relación Interlaminar (Zener)</button>
+                <button id="btn-disp-app" onclick="showTopic('dispersion', 'app')">8. Aplicaciones Avanzadas</button>
+            </div>
+            <div class="teo-content">
+                <div id="dispersion-def" class="topic-section active-topic">
+                    <h2>1. Diferencia Fundacional con Precipitación</h2>
+                    <p>En el endurecimiento por dispersión, se introducen partículas duras, termodinámicamente estables y prácticamente insolubles (usualmente cerámicos u óxidos) dentro de una matriz metálica blanda.</p>
+                    <p>A diferencia del envejecimiento, al no haber solubilidad cruzada, el engrosamiento por temperatura no ocurre fácilmente, por lo que estas aleaciones retienen su resistencia a altísimas temperaturas.</p>
+                </div>
+                <div id="dispersion-incomp" class="topic-section">
+                    <h2>2. Incompatibilidad Cristalográfica y Topología</h2>
+                    <p>La segunda fase introducida es típicamente un cerámico (ej. Óxido de Itrio, Y<sub>2</sub>O<sub>3</sub>). Las estructuras cristalinas de estos cerámicos no tienen compatibilidad con el sistema de planos de deslizamiento atómico del metal matriz, haciendo la interfaz 100% incoherente. Las partículas actúan como postes estructurales indestructibles.</p>
+                </div>
+                <div id="dispersion-mezcla" class="topic-section">
+                    <h2>3. Regla de las Mezclas</h2>
+                    <p>La resistencia final del material compuesto se aproxima interpolando las fracciones volumétricas (V) de ambas fases:</p>
+                    <div class="ecuacion">
+                        &sigma;<sub>total</sub> = &sigma;<sub>matriz</sub> &middot; (1 - V<sub>particula</sub>) + &sigma;<sub>particula</sub> &middot; V<sub>particula</sub>
+                    </div>
+                </div>
+                <div id="dispersion-frenado" class="topic-section">
+                    <h2>4. Lazo y Espaciamiento (Mecanismo de Orowan Puro)</h2>
+                    <p>Dado que las partículas cerámicas estables no pueden ser cortadas, el endurecimiento está dictado puramente por la ley de Orowan. La dislocación siempre tendrá que curvarse y formar lazos. Para maximizar el endurecimiento, se deben introducir partículas a nano-escala para reducir el espaciamiento inter-particular (L) al mínimo posible.</p>
+                </div>
+                <div id="dispersion-ods" class="topic-section">
+                    <h2>5. Pulvimetalurgia: Aleaciones ODS</h2>
+                    <p>Las aleaciones ODS (Oxide Dispersion Strengthened) se fabrican triturando polvos elementales metálicos junto a diminutos polvos cerámicos en molinos de alta energía para incrustarlos mecánicamente en la red antes de sinterizar la pieza.</p>
+                </div>
+                <div id="dispersion-acero" class="topic-section">
+                    <h2>6. Termodinámica del Acero Perlítico (Dispersión Laminar)</h2>
+                    <p>El ejemplo natural más importante es la transformación eutectoide del acero. A 727&deg;C, la Austenita (&gamma;) se descompone en Ferrita (&alpha;) matriz blanda, y Cementita (Fe<sub>3</sub>C) láminas duras y cerámicas. Este microconstituyente bilaminar se conoce como <strong>Perlita</strong>.</p>
+                    <div class="img-placeholder">
+                        <img src="https://storage.googleapis.com/e-object-409003.firebasestorage.app/tratado-completo-sobre-acero-e4vu5y1i-1.jpg" alt="Perlita y Ferrita">
+                    </div>
+                    <div class="img-caption">Imagen 1: Micrografía óptica de un acero al carbono mostrando las colonias oscuras de Perlita (dispersión laminar de cementita en ferrita) junto a granos claros de ferrita proeutectoide.</div>
+                </div>
+                <div id="dispersion-micro" class="topic-section">
+                    <h2>7. Espaciamiento Interlaminar (Relación de Zener)</h2>
+                    <p>Controlando la velocidad de enfriamiento (subenfriamiento, &Delta;T), se modifica el espacio entre las láminas de cementita (&lambda;). Enfriamientos rápidos limitan la difusión del carbono, obligando a formar una "Perlita Fina" muy compacta, lo que aumenta la resistencia dramáticamente (análogo a un menor L en la ecuación de Orowan).</p>
+                    <div class="ecuacion">
+                        &lambda; = (4 &middot; &gamma;<sub>s</sub> &middot; T<sub>E</sub>) / (&Delta;H<sub>v</sub> &middot; &Delta;T)
+                    </div>
+                </div>
+                <div id="dispersion-app" class="topic-section">
+                    <h2>8. Aplicaciones Avanzadas</h2>
+                    <p>Mientras la dispersión laminar perlítica se usa en rieles de ferrocarril por su extrema resistencia al desgaste, la dispersión de óxidos brilla en el corazón ardiente de la ingeniería moderna: las turbinas.</p>
+                    <div class="img-placeholder">
+                        <img src="https://www.newayaerotech.com/storage/attachments/2024/10/11/custom-inconel-625-superalloy-vacuum-investment-castings.jpg" alt="Turbina INCONEL">
+                    </div>
+                    <div class="img-caption">Imagen 2: Pieza de turbina fabricada en INCONEL 625, una superaleación que utiliza precipitación y dispersión estable para soportar temperaturas superiores a los 1000&deg;C.</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- WORKSPACE DE TEORIA: TAMAÑO DE GRANO -->
+        <div id="teo-ws-grano" class="teo-layout">
+            <div class="teo-sidebar">
+                <button class="btn-action" style="background:#64748b; margin-bottom: 10px; color:white;" onclick="backToTeoMenu()">🔙 Menú de Teoría</button>
+                <button id="btn-gra-def" class="active-sub" onclick="showTopic('grano', 'def')">1. Cristalografía y Limites</button>
+                <button id="btn-gra-tipos" onclick="showTopic('grano', 'tipos')">2. Geometría Microestructural</button>
+                <button id="btn-gra-obsta" onclick="showTopic('grano', 'obsta')">3. El Límite como Barrera Total</button>
+                <button id="btn-gra-pileup" onclick="showTopic('grano', 'pileup')">4. El Apilamiento (Pile-Up)</button>
+                <button id="btn-gra-hall" onclick="showTopic('grano', 'hall')">5. Ecuación de Hall-Petch</button>
+                <button id="btn-gra-ganar" onclick="showTopic('grano', 'ganar')">6. La Paradoja Tenacidad-Resistencia</button>
+                <button id="btn-gra-termo" onclick="showTopic('grano', 'termo')">7. Altas Temperaturas y Creep</button>
+                <button id="btn-gra-app" onclick="showTopic('grano', 'app')">8. Modificación ASTM e Ingeniería</button>
+            </div>
+            <div class="teo-content">
+                <div id="grano-def" class="topic-section active-topic">
+                    <h2>1. Cristalografía Básica y Límites</h2>
+                    <p>Los metales de ingeniería son agregados policristalinos formados por millones de pequeños cristales o "granos". La región superficial donde colisionan dos granos de diferente orientación se llama <strong>Límite de Grano</strong>. Es una zona de alto desorden atómico de pocos Angstroms de espesor.</p>
+                </div>
+                <div id="grano-tipos" class="topic-section">
+                    <h2>2. Geometría Microestructural</h2>
+                    <p>Dependiendo del desajuste angular (&theta;) entre dos granos, la frontera presentará más o menos resistencia. Los límites de alto ángulo (&theta; &gt; 15&deg;) son las verdaderas murallas impenetrables que detienen drásticamente la deformación plástica a temperatura ambiente.</p>
+                    <div class="img-placeholder">
+                        <img src="https://evidentscientific.com/es/applications/media_11f4727434e38ebdd1c3d4d9b32adca65e66e01ee.jpeg?width=750&format=jpeg&optimize=medium" alt="Micrografía Ferrita">
+                    </div>
+                    <div class="img-caption">Imagen 2: Micrografía de una matriz de ferrita pura evidenciando claramente la morfología poligonal y los límites de grano de diferentes tamaños.</div>
+                </div>
+                <div id="grano-obsta" class="topic-section">
+                    <h2>3. El Límite como Barrera Definitiva</h2>
+                    <p>A temperatura ambiente, el límite de grano de alto ángulo detiene en seco a la dislocación debido a la desalineación geométrica absoluta de los planos de deslizamiento entre el Grano A y el Grano B, y por la interrupción total de la continuidad del vector de Burgers.</p>
+                </div>
+                <div id="grano-pileup" class="topic-section">
+                    <h2>4. Dinámica de Agrupamiento: Pile-Up</h2>
+                    <p>Las dislocaciones, empujadas por la fuerza deformadora, chocan y se amontonan unas sobre otras contra la frontera, creando un atasco masivo conocido como <strong>Apilamiento de Dislocaciones o Pile-Up</strong>. La inmensa concentración de tensión en la punta de este apilamiento es lo que finalmente "rompe" la barrera para infectar al grano vecino con nuevas dislocaciones.</p>
+                </div>
+                <div id="grano-hall" class="topic-section">
+                    <h2>5. El Cúspide Empírico: Ecuación de Hall-Petch</h2>
+                    <p>Si el diámetro de los granos (d) disminuye, las dislocaciones tienen recorridos cortos, formando apilamientos con muy pocas dislocaciones. Esto acumula menos tensión en el límite, por lo que la máquina externa debe aplicar mucha más fuerza macroscópica para lograr forzar la deformación entre granos.</p>
+                    <p>La formulación matemática es la célebre ecuación de Hall-Petch:</p>
+                    <div class="ecuacion">
+                        &sigma;<sub>y</sub> = &sigma;<sub>0</sub> + k<sub>y</sub> &middot; d<sup>-1/2</sup>
+                    </div>
+                    <p>Donde <strong>d</strong> es el diámetro promedio del grano y <strong>k<sub>y</sub></strong> es el parámetro de bloqueo intrínseco del límite.</p>
+                </div>
+                <div id="grano-ganar" class="topic-section">
+                    <h2>6. La Paradoja de Materiales (Resistencia vs Tenacidad)</h2>
+                    <p>En metalurgia general, incrementar la resistencia siempre sacrifica la tenacidad (el material se vuelve frágil). El refinamiento de tamaño de grano es el <strong>único mecanismo metalúrgico natural que simultáneamente fortalece agresivamente la Resistencia del Metal Y expande su energía de Tenacidad</strong>.</p>
+                </div>
+                <div id="grano-termo" class="topic-section">
+                    <h2>7. Falla Alta Temperatura (Efecto Inverso - Creep)</h2>
+                    <p>A exposiciones persistentes en rangos de temperaturas extremadamente altas (por encima de 0.5 T<sub>m</sub>), las zonas desordenadas de las fronteras se ablandan. Los múltiples granos diminutos patinan fluidamente unos contra otros (Deslizamiento de Límites de Grano). ¡A alta temperatura, un grano fino es catastróficamente débil! Se exigen granos gigantes o monocristales para turbinas calientes.</p>
+                </div>
+                <div id="grano-app" class="topic-section">
+                    <h2>8. Modificación ASTM e Ingeniería</h2>
+                    <p>El control del tamaño de grano es pilar maestro en la industria acerera y de fundición.</p>
+                    <div class="img-placeholder">
+                        <img src="https://www.monografias.com/trabajos104/tamano-del-grano-astm/img13.png" alt="Tamaños ASTM 1 a 8">
+                    </div>
+                    <div class="img-caption">Imagen 1: Cuadro comparativo estándar ASTM que ilustra la progresión desde el Tamaño 1 (Grano gigante y blando) hasta el Tamaño 8 (Grano fino y muy resistente).</div>
+                    
+                    <p>Para determinar este tamaño en un laboratorio de control de calidad, los ingenieros utilizan paletas de calibración sobre los microscopios ópticos.</p>
+                    <div class="img-placeholder">
+                        <img src="https://gwp.eu/wp-content/uploads/2024/09/Korngroessenbestimmung.jpg" alt="Paleta ASTM microscopio">
+                    </div>
+                    <div class="img-caption">Imagen 3: Metalografista determinando empíricamente el índice N de ASTM mediante la superposición de una retícula estandarizada sobre la micrografía óptica.</div>
+                    
+                    <p>El enfriamiento controlado es la herramienta principal para afinar este tamaño. En procesos artesanales o industriales pesados, enterrar herramientas al rojo vivo en carbón modula el enfriamiento para controlar el tamaño final.</p>
+                    <div class="img-placeholder">
+                        <img src="https://i.ytimg.com/vi/OPIKpRue5n4/maxresdefault.jpg" alt="Enfriamiento controlado">
+                    </div>
+                    <div class="img-caption">Imagen 4: Cabezas de herramientas metálicas enfriándose de manera controlada bajo un manto térmico de carbón, modulando tanto el tamaño final de grano como evitando la descarburación del acero.</div>
+                </div>
+            </div>
+        </div>
+
+    </section>
+
+    <!-- MANUAL DE USO -->
+    <section id="manual">
+        <div id="man-menu" class="card-container" style="margin-top: 0; box-shadow: none; border: 1px solid var(--border);">
+            <h2 class="home-title" style="font-size: 2em;">Manual de Operación e Interacción</h2>
+            <p class="home-subtitle" style="margin-bottom: 30px;">Selecciona un simulador para aprender a usar sus controles y entender la visualización.</p>
+            
+            <div class="card-grid">
+                <div class="info-card" onclick="loadManual('solucion')">
+                    <div class="card-icon">🧪</div>
+                    <div class="card-name">1. Solución Sólida</div>
+                </div>
+                <div class="info-card" onclick="loadManual('deformacion')">
+                    <div class="card-icon">⚙️</div>
+                    <div class="card-name">2. Deformación</div>
+                </div>
+                <div class="info-card" onclick="loadManual('envejecimiento')">
+                    <div class="card-icon">🔥</div>
+                    <div class="card-name">3. Envejecimiento</div>
+                </div>
+                <div class="info-card" onclick="loadManual('dispersion')">
+                    <div class="card-icon">❄️</div>
+                    <div class="card-name">4. Dispersión</div>
+                </div>
+                <div class="info-card" onclick="loadManual('grano')">
+                    <div class="card-icon">🧱</div>
+                    <div class="card-name">5. Tamaño de Grano</div>
+                </div>
+            </div>
+        </div>
+
+        <div id="man-ws-solucion" class="man-layout">
+            <div class="man-sidebar">
+                <button class="btn-action" style="background:#64748b; margin-bottom: 10px; color:white;" onclick="backToManMenu()">🔙 Menú de Manuales</button>
+            </div>
+            <div class="man-content">
+                <h2>Guía de Uso: Simulador de Solución Sólida</h2>
+                <p>Este simulador tridimensional te permite interactuar a nivel atómico con una celda unitaria para visualizar cómo los defectos puntuales distorsionan la red cristalina.</p>
+                <h3>Controles de la Interfaz:</h3>
+                <ul>
+                    <li><strong>Celda Base:</strong> Selecciona la estructura de la matriz hospedadora. Puedes escoger entre FCC (Cúbica Centrada en las Caras, típica del Aluminio y Austenita) o BCC (Cúbica Centrada en el Cuerpo, típica del Hierro Alfa).</li>
+                    <li><strong>Tipo de Soluto:</strong> Alterna entre un soluto Sustitucional (donde el átomo invasor reemplaza a uno del solvente) o Intersticial (donde el átomo pequeño se cuela en los huecos de la red).</li>
+                    <li><strong>Interacción con el Ratón:</strong>
+                        <ul>
+                            <li><strong>Clic Izquierdo (mantener presionado):</strong> Rota la cámara 3D para observar la celda unitaria desde cualquier ángulo.</li>
+                            <li><strong>Rueda del Ratón:</strong> Haz zoom in y zoom out para acercarte a los átomos.</li>
+                            <li><strong>Clic Derecho:</strong> Coloca un átomo de soluto. Si estás en modo Sustitucional, haz clic derecho sobre un átomo gris para reemplazarlo. Si estás en modo Intersticial, haz clic derecho en los espacios transparentes verdes (intersticios) para inyectar el soluto.</li>
+                        </ul>
+                    </li>
+                </ul>
+                <h3>¿Qué debes observar?</h3>
+                <p>Presta atención a las líneas grises que conectan los átomos. Al inyectar un soluto, estas líneas cambiarán de color (naranja o rojo) y se doblarán, indicando la distorsión elástica. La caja azul en el panel de control te mostrará un cálculo en tiempo real del porcentaje de distorsión de la red y limitará físicamente la cantidad de átomos que puedes introducir según las reglas de saturación térmica.</p>
+            </div>
+        </div>
+
+        <div id="man-ws-deformacion" class="man-layout">
+            <div class="man-sidebar">
+                <button class="btn-action" style="background:#64748b; margin-bottom: 10px; color:white;" onclick="backToManMenu()">🔙 Menú de Manuales</button>
+            </div>
+            <div class="man-content">
+                <h2>Guía de Uso: Simulador de Deformación</h2>
+                <p>Este módulo representa un tren de laminación bidimensional, demostrando cómo el trabajo mecánico altera la geometría del grano y endurece el material metálico.</p>
+                <h3>Controles de la Interfaz:</h3>
+                <ul>
+                    <li><strong>Tipo de Proceso:</strong> Elige entre "Trabajo en Frío" (induce acritud y alargamiento de grano) o "Trabajo en Caliente" (induce recristalización dinámica y alivia tensiones).</li>
+                    <li><strong>1. Pasar Barra:</strong> Inicia la animación de los rodillos girando y comprimiendo la barra metálica a un menor grosor.</li>
+                    <li><strong>2. Repetir Pasada:</strong> Vuelve a introducir la barra ya deformada para una nueva reducción de grosor. El simulador te permite un máximo de 3 pasadas antes de agotar la ductilidad del material.</li>
+                    <li><strong>3. Nueva Deformación:</strong> Resetea la barra a su grosor inicial para comenzar un ensayo nuevo.</li>
+                </ul>
+                <h3>¿Qué debes observar?</h3>
+                <p>El punto central de esta simulación es la <strong>Lupa Microestructural</strong> ubicada en la esquina inferior derecha. Al realizar el trabajo en frío, verás cómo los granos equiaxiales se estiran, se aplanan y se llenan de puntos oscuros (representando la brutal multiplicación de la densidad de dislocaciones). El panel de control te indicará cómo el porcentaje de grosor cae mientras el nivel de Dureza sube a "Extrema (Encritado)".</p>
+            </div>
+        </div>
+
+        <div id="man-ws-envejecimiento" class="man-layout">
+            <div class="man-sidebar">
+                <button class="btn-action" style="background:#64748b; margin-bottom: 10px; color:white;" onclick="backToManMenu()">🔙 Menú de Manuales</button>
+            </div>
+            <div class="man-content">
+                <h2>Guía de Uso: Simulador de Envejecimiento</h2>
+                <p>Aquí replicarás el ciclo térmico clásico de las aleaciones tratables térmicamente (como el Duraluminio Al-Cu), operando por pasos secuenciales para controlar la precipitación.</p>
+                <h3>Controles de la Interfaz:</h3>
+                <p>El simulador está diseñado para obligarte a seguir la cinética real, habilitando los botones en orden estricto:</p>
+                <ol>
+                    <li><strong>1. Meter al Horno (Solubilizar):</strong> Inicia el calentamiento. Verás la pantalla teñirse de rojo (simulando calor) y cómo los precipitados grises bastos en la matriz comienzan a disolverse (fade-out) hasta desaparecer, formando una solución pura.</li>
+                    <li><strong>2. Templar en Agua:</strong> Realiza un enfriamiento hipercrítico. La pantalla se vuelve azul y aparecen burbujas animadas, congelando atómicamente la microestructura.</li>
+                    <li><strong>3. Envejecer (Cinética):</strong> Activa el avance del tiempo a temperatura moderada. Observarás la barra de progreso inferior y el reloj cinético en el panel de control.</li>
+                </ol>
+                <h3>¿Qué debes observar?</h3>
+                <p>Durante el paso 3 (Envejecimiento), mantén la vista fija en la caja azul de datos. Verás cómo la dureza sube drásticamente mientras se forman las "Zonas GP" (representadas por una niebla de pequeños puntos). Al llegar al "Pico" de envejecimiento óptimo, la dureza alcanzará los 150 HB. Si dejas que la simulación continúe, entrará en la fase de "Sobreenvejecimiento", donde los puntos coalescen y la dureza vuelve a caer irreparablemente.</p>
+            </div>
+        </div>
+
+        <div id="man-ws-dispersion" class="man-layout">
+            <div class="man-sidebar">
+                <button class="btn-action" style="background:#64748b; margin-bottom: 10px; color:white;" onclick="backToManMenu()">🔙 Menú de Manuales</button>
+            </div>
+            <div class="man-content">
+                <h2>Guía de Uso: Simulador de Dispersión (Acero Perlítico)</h2>
+                <p>Este es un simulador interactivo termodinámico acoplado a un Diagrama Fe-C. Muestra la formación de fases por dispersión laminar a medida que varías la temperatura y la composición del acero.</p>
+                <h3>Controles de la Interfaz:</h3>
+                <ul>
+                    <li><strong>Slider Horizontal (Carbono):</strong> Ajusta la composición de tu acero desde muy bajo carbono (0.01% hipoeutectoide) hasta acero de ultra alto carbono (2.11% hipereutectoide).</li>
+                    <li><strong>Slider Vertical (Temperatura):</strong> Ubicado al lado del microscopio circular, ajusta la temperatura desde la zona austenítica (1100°C) bajando hasta la zona estable a temperatura ambiente (400°C).</li>
+                    <li><strong>Teclado (Atajo de Precisión):</strong> Para mayor exactitud académica, puedes usar la <em>Flecha Arriba/Abajo</em> para subir o bajar la temperatura grado a grado, y la <em>Flecha Izquierda/Derecha</em> para ajustar el carbono en pasos de 0.01%.</li>
+                </ul>
+                <h3>¿Qué debes observar?</h3>
+                <p>La simulación está anclada matemáticamente. Observa cómo el punto azul en el <strong>Diagrama Fe-Fe3C</strong> se mueve en tiempo real. Al descender la temperatura por debajo de la línea A3 o Acm, verás crecer bordes blancos en los granos del lente microscópico (Ferrita o Cementita proeutectoide). Y justo al atravesar la línea eutectoide crítica de 727°C, los granos de austenita amarillos se transformarán abruptamente en láminas rayadas (Perlita).</p>
+            </div>
+        </div>
+
+        <div id="man-ws-grano" class="man-layout">
+            <div class="man-sidebar">
+                <button class="btn-action" style="background:#64748b; margin-bottom: 10px; color:white;" onclick="backToManMenu()">🔙 Menú de Manuales</button>
+            </div>
+            <div class="man-content">
+                <h2>Guía de Uso: Simulador de Tamaño de Grano</h2>
+                <p>Este módulo visualiza el Efecto Hall-Petch, evidenciando cómo una red de límites de grano actúa como barrera inquebrantable frente a un enjambre de dislocaciones bajo tensión.</p>
+                <h3>Controles de la Interfaz:</h3>
+                <ul>
+                    <li><strong>Tamaño de Grano (ASTM):</strong> Menú desplegable para calibrar la microestructura inicial de la probeta.
+                        <ul>
+                            <li><em>G = 1:</em> Genera pocos granos gigantes (baja resistencia).</li>
+                            <li><em>G = 5:</em> Genera granos de tamaño intermedio.</li>
+                            <li><em>G = 10:</em> Genera una malla densa de granos muy finos (alta resistencia).</li>
+                        </ul>
+                    </li>
+                    <li><strong>Aplicar Fuerza:</strong> Inicia el ensayo de tracción mecánica sobre la probeta configurada.</li>
+                    <li><strong>Volver a Repetir:</strong> Resetea la prueba al estado de reposo para que intentes con otro tamaño de grano.</li>
+                </ul>
+                <h3>¿Qué debes observar?</h3>
+                <p>Asegúrate de detallar tres cosas al dar clic en "Aplicar Fuerza": 1) Las gigantescas flechas rojas saltarán a los lados del lente simulando la tracción mecánica. 2) Cientos de líneas punteadas rojas (las dislocaciones) comenzarán a viajar paralelamente por los planos de cada grano. 3) Observa cómo las líneas <strong>jamás</strong> cruzan los límites negros; se apilan, se tuercen y se amontonan (pile-up). Notarás que el simulador tarda matemáticamente más o menos tiempo en "Romperse" (mostrando la grieta negra vertical) dependiendo del tamaño de grano que elegiste, validando físicamente la teoría de Hall-Petch.</p>
+            </div>
+        </div>
+
+    </section>
+
+    <footer>
+        SimuMetalurgia © 2026 <br><br> Desarrollo: <span>Andrés Felipe Caro Miranda & José Gabriel Franco Correa</span>  |  Asesoría: <span>Pro. Ana Emilse Coy Echeverria & Prof. Carlos Andrés Galán Pinilla.</span>
+    </footer>
+
+    <script>
+        // ==========================================
+        // ARQUITECTURA GLOBAL Y ESTADO
+        // ==========================================
+        let currentMech = '';
+        
+        let scene, camera, renderer, controls; 
+        let ctx2d, canvas2d; 
+        let ctxLupa, canvasLupa; 
+
+        let solState = { red: 'FCC', tipo: 'Sustitucional', atomos: [], lineas: [] };
+        let defState = { tipo: 'Frío', pasadas: 0, grosor: 10, longitud: 15, animando: false, barLeft: null, barRight: null, rTop: null, rBot: null, granos: null, lupaZoom: 1 };
+        let envState = { fase: 0, progress: 0, tick: 0, bubbles: [] }; 
+        let dispState = { temp: 1000, carb: 0.76, granos: null, granosNum: 25, isAustenita: true, perlitaAngles: [] }; 
+        let graState = { tamaño: 0, dislocaciones: [], animando: false, crack: false, fase: 0, granos: null };
+
+        function showSection(id) {
+            document.querySelectorAll('section').forEach(s => s.classList.remove('active'));
+            document.querySelectorAll('nav button').forEach(b => b.classList.remove('active-nav'));
+            
+            document.getElementById(id).classList.add('active');
+            if(document.getElementById('nav-' + id)) {
+                document.getElementById('nav-' + id).classList.add('active-nav');
+            }
+
+            if(id === 'simuladores' && !renderer) {
+                initSystem();
+            }
+        }
+
+        // ==========================================
+        // LOGICA DE LA MEGA SECCION DE TEORIA
+        // ==========================================
+        function loadTeoria(mechId) {
+            document.getElementById('teo-menu').style.display = 'none';
+            document.querySelectorAll('.teo-layout').forEach(el => el.classList.remove('active-teo'));
+            
+            let wsId = 'teo-ws-' + mechId;
+            document.getElementById(wsId).classList.add('active-teo');
+        }
+
+        function backToTeoMenu() {
+            document.querySelectorAll('.teo-layout').forEach(el => el.classList.remove('active-teo'));
+            document.getElementById('teo-menu').style.display = 'block';
+        }
+
+        function showTopic(mechId, topicId) {
+            let layout = document.getElementById('teo-ws-' + mechId);
+            layout.querySelectorAll('.topic-section').forEach(el => el.classList.remove('active-topic'));
+            layout.querySelectorAll('.teo-sidebar button').forEach(el => el.classList.remove('active-sub'));
+            
+            document.getElementById(mechId + '-' + topicId).classList.add('active-topic');
+            let btnId = 'btn-' + mechId.substring(0,3) + '-' + topicId; 
+            document.getElementById(btnId).classList.add('active-sub');
+        }
+
+        // ==========================================
+        // LOGICA DE LA SECCION DE MANUAL DE USO
+        // ==========================================
+        function loadManual(mechId) {
+            document.getElementById('man-menu').style.display = 'none';
+            document.querySelectorAll('.man-layout').forEach(el => el.classList.remove('active-man'));
+            
+            let wsId = 'man-ws-' + mechId;
+            if(document.getElementById(wsId)) {
+                document.getElementById(wsId).classList.add('active-man');
+            }
+        }
+
+        function backToManMenu() {
+            document.querySelectorAll('.man-layout').forEach(el => el.classList.remove('active-man'));
+            document.getElementById('man-menu').style.display = 'block';
+        }
+
+        // ==========================================
+        // INICIO SISTEMA 3D Y EVENTOS (INTACTO)
+        // ==========================================
+        function initSystem() {
+            const c3d = document.getElementById('canvas3d');
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(c3d.clientWidth, c3d.clientHeight); 
+            c3d.appendChild(renderer.domElement);
+            camera = new THREE.PerspectiveCamera(45, 1, 0.1, 1000);
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            
+            canvas2d = document.getElementById('canvas2d');
+            ctx2d = canvas2d.getContext('2d');
+            
+            canvasLupa = document.getElementById('lupa-canvas');
+            ctxLupa = canvasLupa.getContext('2d');
+
+            window.addEventListener('resize', () => {
+                if(c3d.parentElement && c3d.parentElement.clientWidth > 0) {
+                    let w = c3d.parentElement.clientWidth;
+                    let h = c3d.parentElement.clientHeight;
+                    renderer.setSize(w, h);
+                    camera.aspect = w / h;
+                    camera.updateProjectionMatrix();
+                    canvas2d.width = w;
+                    canvas2d.height = h;
+                }
+            });
+
+            document.getElementById('vis-container').addEventListener('contextmenu', e => e.preventDefault());
+            document.getElementById('vis-container').addEventListener('pointerdown', handleGlobalClick);
+            
+            document.getElementById('lupa-zoom').addEventListener('input', function() {
+                if(currentMech === 'deformacion') {
+                    defState.lupaZoom = parseFloat(this.value);
+                    drawLupa();
+                }
+            });
+
+            window.addEventListener('keydown', (e) => {
+                if(currentMech === 'dispersion') {
+                    const tempSlider = document.getElementById('disp-termometro');
+                    const carbSlider = document.getElementById('disp-carb');
+                    
+                    if (!tempSlider || !carbSlider) return;
+
+                    let currentTemp = parseInt(tempSlider.value);
+                    let currentCarb = parseFloat(carbSlider.value);
+
+                    if (e.key === 'ArrowUp') {
+                        tempSlider.value = Math.min(1100, currentTemp + 1);
+                        updateDispersion();
+                        e.preventDefault();
+                    } else if (e.key === 'ArrowDown') {
+                        tempSlider.value = Math.max(400, currentTemp - 1);
+                        updateDispersion();
+                        e.preventDefault();
+                    } else if (e.key === 'ArrowRight') {
+                        carbSlider.value = Math.min(2.11, currentCarb + 0.01).toFixed(2);
+                        updateDispersion();
+                        e.preventDefault();
+                    } else if (e.key === 'ArrowLeft') {
+                        carbSlider.value = Math.max(0.01, currentCarb - 0.01).toFixed(2);
+                        updateDispersion();
+                        e.preventDefault();
+                    }
+                }
+            });
+
+            backToMenu(); 
+            loop();
+        }
+
+        function backToMenu() {
+            document.getElementById('sim-workspace').style.display = 'none';
+            document.getElementById('sim-menu').style.display = 'block';
+            currentMech = '';
+            
+            if(scene) {
+                while(scene.children.length > 0) scene.remove(scene.children[0]);
+            }
+            if(ctx2d && canvas2d) {
+                ctx2d.clearRect(0, 0, canvas2d.width, canvas2d.height);
+            }
+            
+            document.getElementById('lupa-container').style.display = 'none';
+            document.getElementById('diagrama-fe-c').style.display = 'none';
+            document.getElementById('disp-termometro').style.display = 'none';
+            document.getElementById('vis-container').style.flexDirection = 'row'; 
+
+            document.getElementById('canvas3d').classList.remove('active');
+            document.getElementById('canvas2d').classList.remove('active');
+            
+            graState.animando = false;
+            defState.animando = false;
+        }
+
+        function loadMech(mechId) {
+            currentMech = mechId;
+            document.getElementById('sim-menu').style.display = 'none';
+            document.getElementById('sim-workspace').style.display = 'block';
+            
+            const c3d = document.getElementById('canvas3d');
+            const w = c3d.parentElement.clientWidth;
+            const h = c3d.parentElement.clientHeight;
+            if(renderer) {
+                renderer.setSize(w, h);
+                camera.aspect = w / h;
+                camera.updateProjectionMatrix();
+            }
+            canvas2d.width = w; 
+            canvas2d.height = h;
+
+            setTimeout(() => {
+                const c3dFix = document.getElementById('canvas3d');
+                if(!c3dFix || !c3dFix.parentElement) return;
+                const updatedW = c3dFix.parentElement.clientWidth;
+                const updatedH = c3dFix.parentElement.clientHeight;
+                if(renderer) {
+                    renderer.setSize(updatedW, updatedH);
+                    camera.aspect = updatedW / updatedH;
+                    camera.updateProjectionMatrix();
+                }
+                if(canvas2d) {
+                    canvas2d.width = updatedW; 
+                    canvas2d.height = updatedH;
+                }
+            }, 50);
+
+            if(mechId === 'solucion') {
+                controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.NONE };
+            } else {
+                controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
+            }
+
+            if(scene) {
+                while(scene.children.length > 0) scene.remove(scene.children[0]);
+            }
+            scene = new THREE.Scene();
+            ctx2d.clearRect(0,0,canvas2d.width, canvas2d.height);
+            c3d.classList.remove('active');
+            canvas2d.classList.remove('active');
+            
+            document.getElementById('lupa-container').style.display = 'none';
+            document.getElementById('diagrama-fe-c').style.display = 'none';
+            document.getElementById('disp-termometro').style.display = 'none';
+            document.getElementById('vis-container').style.flexDirection = 'row';
+
+            buildUI(mechId);
+
+            if(mechId === 'solucion') { c3d.classList.add('active'); initSolucion(); }
+            if(mechId === 'deformacion') { c3d.classList.add('active'); initDeformacion(); }
+            if(mechId === 'envejecimiento') { canvas2d.classList.add('active'); initEnvejecimiento(); }
+            if(mechId === 'dispersion') { canvas2d.classList.add('active'); initDispersion(); }
+            if(mechId === 'grano') { 
+                canvas2d.classList.add('active'); 
+                graState.tamaño = 0; 
+                initGrano(); 
+            }
+        }
+
+        // ==========================================
+        // UI SIMULADORES (INTACTO)
+        // ==========================================
+        function buildUI(mechId) {
+            const panel = document.getElementById('ui-panel');
+            let html = `<button class="btn-action" style="background:#64748b; margin-bottom: 10px;" onclick="backToMenu()">🔙 Regresar al Menú</button>`;
+            
+            if(mechId === 'solucion') {
+                let isFCC = solState.red === 'FCC';
+                let sustText = isFCC ? 'Sustitucional (Cu-Ni)' : 'Sustitucional (Fe-Cr)';
+                let intText = isFCC ? 'Intersticial (Fe-C en Austenita FCC)' : 'Intersticial (Fe-C en Ferrita BCC)';
+                let sustSelected = solState.tipo === 'Sustitucional' ? 'selected' : '';
+                let intSelected = solState.tipo === 'Intersticial' ? 'selected' : '';
+
+                html += `
+                    <div class="ctrl-group">
+                        <label>Celda Base:</label>
+                        <select id="sol-red" onchange="solState.red=this.value; buildUI('solucion'); initSolucion();">
+                            <option value="FCC" ${isFCC ? 'selected' : ''}>FCC (Ej. Aluminio / Austenita)</option>
+                            <option value="BCC" ${!isFCC ? 'selected' : ''}>BCC (Ej. Hierro α)</option>
+                        </select>
+                    </div>
+                    <div class="ctrl-group">
+                        <label>Tipo de Soluto:</label>
+                        <select id="sol-tipo" onchange="solState.tipo=this.value; initSolucion();">
+                            <option value="Sustitucional" ${sustSelected}>${sustText}</option>
+                            <option value="Intersticial" ${intSelected}>${intText}</option>
+                        </select>
+                    </div>
+                    <div class="data-box" id="sol-data">Distorsión Real: 0%</div>
+                    <div class="info-box">
+                        <strong>Instrucciones:</strong><br>
+                        🖱️ <strong>Clic Izquierdo:</strong> Mantener presionado para mover/rotar la celda.<br>
+                        🖱️ <strong>Clic Derecho:</strong> Colocar átomos. En "Intersticial", haz clic en los espacios vacíos entre los átomos.
+                    </div>
+                `;
+            } else if(mechId === 'deformacion') {
+                html += `
+                    <div class="ctrl-group">
+                        <label>Tipo de Proceso:</label>
+                        <select id="def-tipo" onchange="defState.tipo=this.value; initDeformacion();">
+                            <option value="Frío">Trabajo en Frío (Encritamiento)</option>
+                            <option value="Caliente">Trabajo en Caliente (Recristalización)</option>
+                        </select>
+                    </div>
+                    <button class="btn-action" id="btn-def" onclick="runDeformacion()">1. Pasar Barra</button>
+                    <button class="btn-action" id="btn-rep" onclick="repeatDeformacion()" disabled>2. Repetir Pasada</button>
+                    <button class="btn-action" id="btn-reset" style="background:#dc2626;" onclick="initDeformacion()" disabled>3. Nueva Deformación (Reset)</button>
+                    <div class="data-box" id="def-data">Grosor: 100%<br>Dureza: Base</div>
+                    <div class="info-box">Mira la "Lupa Microestructural" para ver la evolución de los granos tras deformar.</div>
+                `;
+            } else if(mechId === 'envejecimiento') {
+                html += `
+                    <button class="btn-action" id="btn-env1" onclick="stepEnvejecimiento(1)">1. Meter al Horno (Solubilizar)</button>
+                    <button class="btn-action" id="btn-env2" onclick="stepEnvejecimiento(2)" disabled>2. Templar en Agua</button>
+                    <button class="btn-action" id="btn-env3" onclick="stepEnvejecimiento(3)" disabled>3. Envejecer (Cinética)</button>
+                    <button class="btn-action" id="btn-env-reset" style="background:#dc2626;" onclick="initEnvejecimiento()" disabled>Volver a Simular</button>
+                    <div class="data-box" id="env-data" style="font-size:0.95em;">Estado: Aleación Recocida<br>Dureza: Baja (50 HB)</div>
+                    <div class="info-box">Aleación Al-Cu. Sigue los pasos para disolver los precipitados en el horno, templar en agua y observar la precipitación fina y coalescencia.</div>
+                `;
+            } else if(mechId === 'dispersion') {
+                html += `
+                    <div class="ctrl-group">
+                        <label>Composición del Acero (% Carbono):</label>
+                        <input type="range" id="disp-carb" min="0.01" max="2.11" value="0.76" step="0.01" oninput="updateDispersion()">
+                        <div id="disp-carb-val" style="text-align:center; font-weight:bold; color:var(--primary-blue);">0.76 % C</div>
+                    </div>
+                    <div style="text-align:center; font-size: 2em; font-weight:bold; color:#ef4444; margin-top:10px;" id="disp-temp-val">1000 °C</div>
+                    <div class="data-box" id="disp-data" style="margin-top: 15px; font-size: 0.95em;">Fase: Austenita (γ)</div>
+                    <div class="info-box" style="font-size: 0.8em;">
+                        <strong>Controles:</strong> Usa las <strong>flechas del teclado</strong> para ajustar precisión (Arriba/Abajo: Temp, Izq/Der: Carbono).<br><br>
+                        <strong>Cinética:</strong> La fase proeutectoide crece en la zona bifásica. La Perlita aparece (fade-in) acercándose a los 740°C, completándose antes del punto crítico.
+                    </div>
+                `;
+            } else if(mechId === 'grano') {
+                html += `
+                    <div class="ctrl-group">
+                        <label>Tamaño de Grano (ASTM):</label>
+                        <select id="gra-size" onchange="graState.tamaño=parseInt(this.value); initGrano();">
+                            <option value="0" selected disabled>Seleccionar tamaño de grano...</option>
+                            <option value="1">G = 1 (Granos Gigantes)</option>
+                            <option value="5">G = 5 (Granos Medios)</option>
+                            <option value="10">G = 10 (Granos Finos)</option>
+                        </select>
+                    </div>
+                    <button class="btn-action" id="btn-gra-force" onclick="runGrano()" disabled>Aplicar Fuerza</button>
+                    <button class="btn-action" id="btn-gra-reset" style="background:#dc2626;" onclick="initGrano()" disabled>Volver a Repetir</button>
+                    <div class="data-box" id="gra-data">Estado: Reposo</div>
+                    <div class="info-box"><strong>Efecto Hall-Petch:</strong> Las dislocaciones (líneas punteadas) se mueven y apilan (estorban) en los límites de grano según el tamaño seleccionado.</div>
+                `;
+            }
+            panel.innerHTML = html;
+        }
+
+        // ==========================================
+        // MECANISMO 1: SOLUCIÓN SÓLIDA (INTACTO)
+        // ==========================================
+        let raycaster = new THREE.Raycaster();
+        let mouse = new THREE.Vector2();
+
+        function initSolucion() {
+            while(scene.children.length > 0) scene.remove(scene.children[0]);
+            solState.atomos = [];
+            solState.lineas = [];
+            
+            const A = 10;
+            camera.position.set(A*2.5, A*2.2, A*2.5); 
+            controls.target.set(A/2, A/2, A/2);
+            scene.add(new THREE.AmbientLight(0xffffff, 0.7));
+            let dl = new THREE.DirectionalLight(0xffffff, 0.8); dl.position.set(A*2, A*2, A*2); scene.add(dl);
+
+            const boxEdges = new THREE.EdgesGeometry(new THREE.BoxGeometry(A, A, A));
+            const boxLines = new THREE.LineSegments(boxEdges, new THREE.LineBasicMaterial({color: 0x475569, linewidth: 2, transparent: true, opacity: 0.3}));
+            boxLines.position.set(A/2, A/2, A/2);
+            scene.add(boxLines);
+
+            const matBase = new THREE.MeshStandardMaterial({color: 0x94a3b8, roughness: 0.4}); 
+            const geoBase = new THREE.SphereGeometry(2.0, 32, 32); 
+
+            let corners = [[0,0,0], [A,0,0], [0,A,0], [A,A,0], [0,0,A], [A,0,A], [0,A,A], [A,A,A]];
+            let faces = [[A/2,A/2,0], [A/2,A/2,A], [A/2,0,A/2], [A/2,A,A/2], [0,A/2,A/2], [A,A/2,A/2]];
+            let edges = [[A/2,0,0], [A/2,A,0], [0,A/2,0], [A,A/2,0], [A/2,0,A], [A/2,A,A], [0,A/2,A], [A,A/2,A], [0,0,A/2], [A,0,A/2], [0,A,A/2], [A,A,A/2]];
+            let center = [[A/2, A/2, A/2]];
+
+            let basePoints = [];
+            let interPoints = [];
+
+            if (solState.red === 'BCC') {
+                basePoints = [...corners, ...center];
+                interPoints = [...faces, ...edges]; 
+            } else { 
+                basePoints = [...corners, ...faces];
+                interPoints = [...center, ...edges]; 
+            }
+
+            basePoints.forEach(p => {
+                let mesh = new THREE.Mesh(geoBase, matBase);
+                mesh.position.set(p[0], p[1], p[2]);
+                mesh.userData = { tipo: 'base', originalPos: mesh.position.clone() };
+                scene.add(mesh);
+                solState.atomos.push(mesh);
+            });
+
+            const matLine = new THREE.LineBasicMaterial({color: 0x94a3b8, linewidth: 3});
+            for(let i=0; i<solState.atomos.length; i++) {
+                for(let j=i+1; j<solState.atomos.length; j++) {
+                    let a = solState.atomos[i], b = solState.atomos[j];
+                    let dist = a.position.distanceTo(b.position);
+                    if(dist > 0.1 && dist <= A * 0.9) { 
+                        let geo = new THREE.BufferGeometry().setFromPoints([a.position, b.position]);
+                        let line = new THREE.Line(geo, matLine.clone());
+                        line.userData = { a: a, b: b };
+                        scene.add(line);
+                        solState.lineas.push(line);
+                    }
+                }
+            }
+
+            if(solState.tipo === 'Intersticial') {
+                const matF = new THREE.MeshBasicMaterial({color: 0x22c55e, transparent: true, opacity: 0.0}); 
+                const geoF = new THREE.SphereGeometry(2.5, 16, 16); 
+                interPoints.forEach(p => {
+                    let mesh = new THREE.Mesh(geoF, matF);
+                    mesh.position.set(p[0], p[1], p[2]);
+                    mesh.userData = { tipo: 'hueco', originalPos: mesh.position.clone() };
+                    scene.add(mesh);
+                    solState.atomos.push(mesh);
+                });
+            }
+            
+            document.getElementById('sol-data').style.backgroundColor = 'var(--primary-blue)';
+            document.getElementById('sol-data').innerText = `Distorsión Real: 0%`;
+        }
+
+        function clickSolucion(intersect) {
+            let obj = intersect.object;
+            
+            if(solState.tipo === 'Sustitucional' && obj.userData.tipo === 'base') {
+                obj.material = new THREE.MeshStandardMaterial({color: 0xf59e0b}); 
+                obj.scale.set(1.15, 1.15, 1.15); 
+                obj.userData.tipo = 'soluto_sust';
+                calcularDistorsion();
+            } 
+            else if(solState.tipo === 'Intersticial' && obj.userData.tipo === 'hueco') {
+                
+                let actuales = solState.atomos.filter(a => a.userData.tipo === 'soluto_int').length;
+                let isBCC = solState.red === 'BCC';
+                let maxPermitido = isBCC ? 1 : 4; 
+
+                if(actuales >= maxPermitido) {
+                    let msg = isBCC ? 'Saturación: Ferrita (BCC) máx ~0.022% C' : 'Saturación: Austenita (FCC) máx ~2.14% C';
+                    const dataBox = document.getElementById('sol-data');
+                    dataBox.innerText = `⚠️ ${msg}`;
+                    dataBox.style.backgroundColor = '#dc2626'; 
+                    setTimeout(() => { dataBox.style.backgroundColor = 'var(--primary-blue)'; calcularDistorsion(); }, 2500);
+                    return; 
+                }
+
+                obj.material = new THREE.MeshStandardMaterial({color: 0xdc2626}); 
+                obj.material.transparent = false;
+                obj.material.opacity = 1.0; 
+                obj.scale.set(0.4, 0.4, 0.4); 
+                obj.userData.tipo = 'soluto_int';
+                calcularDistorsion();
+            }
+        }
+
+        function calcularDistorsion() {
+            const A = 10;
+            solState.atomos.forEach(a => {
+                if(a.userData.tipo === 'base' || a.userData.tipo.startsWith('soluto')) {
+                    a.position.copy(a.userData.originalPos);
+                }
+            });
+
+            let solutos = solState.atomos.filter(a => a.userData.tipo.startsWith('soluto'));
+            let isIntersticial = solState.tipo === 'Intersticial';
+            let pushFactor = isIntersticial ? (solState.red === 'BCC' ? 2.5 : 1.2) : 0.4; 
+
+            solutos.forEach(s => {
+                solState.atomos.forEach(a => {
+                    if(a !== s && a.userData.tipo === 'base') {
+                        let dist = a.position.distanceTo(s.position);
+                        if(dist > 0.1 && dist <= A * 0.9) { 
+                            let dir = new THREE.Vector3().subVectors(a.position, s.position).normalize();
+                            a.position.add(dir.multiplyScalar(pushFactor));
+                        }
+                    }
+                });
+            });
+
+            solState.lineas.forEach(line => {
+                let pa = line.userData.a.position;
+                let pb = line.userData.b.position;
+                line.geometry.setFromPoints([pa, pb]); 
+                
+                let isTensed = solutos.some(s => pa.distanceTo(s.position) <= A || pb.distanceTo(s.position) <= A);
+                if(isTensed) {
+                    line.material.color.setHex(isIntersticial ? 0xdc2626 : 0xf59e0b); 
+                } else {
+                    line.material.color.setHex(0x94a3b8); 
+                }
+            });
+            
+            let pts = solutos.length;
+            let percent = 0;
+            if(isIntersticial) {
+                percent = solState.red === 'BCC' ? (pts * 15.4) : (pts * 3.5);
+            } else {
+                percent = (pts * 1.5);
+            }
+            document.getElementById('sol-data').innerText = `Solutos: ${pts} | Distorsión Real de Red: ${percent.toFixed(1)}%`;
+        }
+
+        function handleGlobalClick(e) {
+            if(e.button !== 2) return; 
+            if(currentMech === 'solucion') {
+                const rect = renderer.domElement.getBoundingClientRect();
+                mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+                mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+                raycaster.setFromCamera(mouse, camera);
+                const intersects = raycaster.intersectObjects(solState.atomos);
+                if(intersects.length > 0) clickSolucion(intersects[0]);
+            }
+        }
+
+        // ==========================================
+        // MECANISMO 2: DEFORMACIÓN (INTACTO)
+        // ==========================================
+        function generarGranos(cols, rows) {
+            let v = [];
+            let w = 600, h = 600;
+            let startX = -200, startY = -200;
+            for(let i=0; i<=cols; i++) {
+                v[i] = [];
+                for(let j=0; j<=rows; j++) {
+                    let nx = startX + i * (w/cols);
+                    let ny = startY + j * (h/rows);
+                    if(i > 0 && i < cols) nx += (Math.random()-0.5) * (w/cols) * 0.95;
+                    if(j > 0 && j < rows) ny += (Math.random()-0.5) * (h/rows) * 0.95;
+                    v[i].push({x: nx, y: ny});
+                }
+            }
+            return {cols: cols, rows: rows, v: v};
+        }
+
+        function initDeformacion() {
+            while(scene.children.length > 0) scene.remove(scene.children[0]);
+            defState.pasadas = 0;
+            defState.grosor = 10;
+            defState.longitud = 15;
+            defState.animando = false;
+            defState.lupaZoom = 1; 
+            defState.granos = generarGranos(18, 18); 
+
+            if(document.getElementById('lupa-zoom')) document.getElementById('lupa-zoom').value = 1;
+
+            camera.position.set(0, 5, 40); 
+            controls.target.set(0, 0, 0);
+            scene.add(new THREE.AmbientLight(0xffffff, 0.8));
+            scene.add(new THREE.DirectionalLight(0xffffff, 0.5).position.set(0,10,10));
+
+            let color = defState.tipo === 'Caliente' ? 0xf97316 : 0x94a3b8;
+            let matBar = new THREE.MeshStandardMaterial({color: color});
+
+            let geo = new THREE.BoxGeometry(1, 1, 5);
+            defState.barLeft = new THREE.Mesh(geo, matBar);
+            defState.barRight = new THREE.Mesh(geo, matBar);
+
+            defState.barLeft.scale.set(defState.longitud, defState.grosor, 1);
+            defState.barLeft.position.set(-defState.longitud / 2 - 2, 0, 0); 
+            defState.barRight.scale.set(0.001, defState.grosor, 1);
+
+            scene.add(defState.barLeft);
+            scene.add(defState.barRight);
+
+            const matRoll = new THREE.MeshStandardMaterial({color: 0x475569, metalness: 0.8});
+            defState.rTop = new THREE.Mesh(new THREE.CylinderGeometry(3,3,6,32), matRoll);
+            defState.rTop.rotation.x = Math.PI/2;
+            defState.rBot = new THREE.Mesh(new THREE.CylinderGeometry(3,3,6,32), matRoll);
+            defState.rBot.rotation.x = Math.PI/2;
+
+            defState.rTop.position.set(0, (defState.grosor/2) + 3, 0);
+            defState.rBot.position.set(0, -(defState.grosor/2) - 3, 0);
+
+            scene.add(defState.rTop);
+            scene.add(defState.rBot);
+
+            document.getElementById('lupa-container').style.display = 'block'; 
+            drawLupa();
+            document.getElementById('def-data').innerHTML = `Grosor: 100%<br>Dureza: Base`;
+
+            if(document.getElementById('btn-def')) document.getElementById('btn-def').disabled = false;
+            if(document.getElementById('btn-rep')) document.getElementById('btn-rep').disabled = true;
+            if(document.getElementById('btn-reset')) document.getElementById('btn-reset').disabled = true;
+        }
+
+        function runDeformacion() {
+            defState.animando = true;
+            document.getElementById('btn-def').disabled = true;
+            document.getElementById('btn-rep').disabled = true;
+            document.getElementById('btn-reset').disabled = true;
+
+            defState.targetThickness = defState.grosor * 0.6; 
+            defState.stretchFactor = defState.grosor / defState.targetThickness;
+
+            defState.rTop.position.y = (defState.targetThickness/2) + 3;
+            defState.rBot.position.y = -(defState.targetThickness/2) - 3;
+
+            defState.unpassedLength = defState.longitud;
+            defState.passedLength = 0;
+
+            defState.barLeft.scale.set(defState.unpassedLength, defState.grosor, 1);
+            defState.barLeft.position.set(-defState.unpassedLength / 2, 0, 0);
+            
+            defState.barRight.scale.set(0.001, defState.targetThickness, 1);
+            defState.barRight.position.set(0, 0, 0);
+        }
+
+        function repeatDeformacion() {
+            defState.barLeft.scale.set(defState.longitud, defState.grosor, 1);
+            defState.barLeft.position.set(-defState.longitud / 2 - 2, 0, 0); 
+            defState.barRight.scale.set(0.001, defState.grosor, 1);
+            runDeformacion();
+        }
+
+        function animateDeformacion() {
+            if(!defState.animando) return;
+
+            let v = 0.25; 
+            if(defState.rTop && defState.rBot) {
+                defState.rTop.rotation.y += 0.15;
+                defState.rBot.rotation.y -= 0.15;
+            }
+
+            defState.unpassedLength -= v;
+            defState.passedLength += v * defState.stretchFactor;
+
+            if (defState.unpassedLength > 0) {
+                defState.barLeft.scale.set(defState.unpassedLength, defState.grosor, 1);
+                defState.barLeft.position.set(-defState.unpassedLength / 2, 0, 0);
+
+                defState.barRight.scale.set(defState.passedLength, defState.targetThickness, 1);
+                defState.barRight.position.set(defState.passedLength / 2, 0, 0);
+            } else {
+                defState.animando = false;
+                defState.pasadas++;
+                defState.grosor = defState.targetThickness;
+                defState.longitud = defState.passedLength;
+
+                defState.barLeft.scale.set(0.001, 0.001, 1);
+                defState.barRight.scale.set(defState.longitud, defState.grosor, 1);
+                defState.barRight.position.set(defState.longitud / 2, 0, 0);
+
+                document.getElementById('btn-rep').disabled = (defState.pasadas >= 3); 
+                document.getElementById('btn-reset').disabled = false;
+
+                let dureza = defState.tipo === 'Frío' ? "Extrema (Encritado)" : "Media (Recristalizado)";
+                document.getElementById('def-data').innerHTML = `Grosor: ${Math.round((defState.grosor/10)*100)}%<br>Dureza: ${dureza}`;
+
+                if (defState.tipo === 'Caliente') {
+                    let nuevosGranos = 18 + (defState.pasadas * 8);
+                    defState.granos = generarGranos(nuevosGranos, nuevosGranos);
+                }
+                drawLupa();
+            }
+        }
+
+        function drawLupa() {
+            canvasLupa.width = 200; canvasLupa.height = 200;
+            ctxLupa.clearRect(0,0,200,200);
+            ctxLupa.save();
+
+            let stretchX = 1; let stretchY = 1;
+            
+            if(defState.pasadas > 0 && defState.tipo === 'Frío') {
+                stretchX = 1 + defState.pasadas * 1.5; 
+                stretchY = 1 / Math.sqrt(stretchX);    
+            }
+
+            let z = defState.lupaZoom || 1;
+
+            ctxLupa.translate(100, 100);
+            ctxLupa.scale(stretchX * z, stretchY * z);
+            ctxLupa.translate(-100, -100);
+
+            ctxLupa.lineWidth = 2 / Math.max(stretchX * z, stretchY * z); 
+            ctxLupa.strokeStyle = '#0f172a';
+            ctxLupa.lineJoin = 'round'; 
+
+            let g = defState.granos;
+            
+            function drawCurvedEdge(ctx, A, B) {
+                let midX = (A.x + B.x) / 2;
+                let midY = (A.y + B.y) / 2;
+                let dx = B.x - A.x;
+                let dy = B.y - A.y;
+                let dist = Math.sqrt(dx*dx + dy*dy);
+                if (dist === 0) { ctx.lineTo(B.x, B.y); return; }
+                
+                let nx = -dy / dist;
+                let ny = dx / dist;
+                let dirSign = (A.x < B.x || (Math.abs(A.x - B.x) < 0.01 && A.y < B.y)) ? 1 : -1;
+                let pseudoRand = Math.sin(A.x + B.x + A.y + B.y) * 0.25 * dist; 
+                
+                let cpX = midX + nx * dirSign * pseudoRand;
+                let cpY = midY + ny * dirSign * pseudoRand;
+                ctx.quadraticCurveTo(cpX, cpY, B.x, B.y);
+            }
+
+            for(let i=0; i<g.cols; i++) {
+                for(let j=0; j<g.rows; j++) {
+                    let p0 = g.v[i][j];
+                    let p1 = g.v[i+1][j];
+                    let p2 = g.v[i+1][j+1];
+                    let p3 = g.v[i][j+1];
+
+                    ctxLupa.beginPath();
+                    ctxLupa.moveTo(p0.x, p0.y);
+                    drawCurvedEdge(ctxLupa, p0, p1);
+                    drawCurvedEdge(ctxLupa, p1, p2);
+                    drawCurvedEdge(ctxLupa, p2, p3);
+                    drawCurvedEdge(ctxLupa, p3, p0);
+                    ctxLupa.closePath();
+                    
+                    ctxLupa.fillStyle = ((i+j)%2===0) ? '#f8fafc' : '#e2e8f0'; 
+                    ctxLupa.fill();
+                    ctxLupa.stroke();
+                }
+            }
+
+            if (defState.tipo === 'Frío' && defState.pasadas > 0) {
+                ctxLupa.fillStyle = 'rgba(0,0,0,0.6)';
+                for(let k=0; k < defState.pasadas * 250; k++) { 
+                    let rx = -200 + Math.random() * 600;
+                    let ry = -200 + Math.random() * 600;
+                    ctxLupa.fillRect(rx, ry, 3 / stretchX, 1 / stretchY); 
+                }
+            }
+
+            ctxLupa.restore();
+        }
+
+        // ==========================================
+        // MECANISMO 3: ENVEJECIMIENTO (INTACTO)
+        // ==========================================
+        function initEnvejecimiento() {
+            envState.fase = 0;
+            envState.progress = 0;
+            envState.tick = 0;
+            envState.bubbles = [];
+            
+            if(document.getElementById('btn-env1')) {
+                document.getElementById('btn-env1').disabled = false;
+                document.getElementById('btn-env2').disabled = true;
+                document.getElementById('btn-env3').disabled = true;
+                document.getElementById('btn-env-reset').disabled = true;
+                document.getElementById('env-data').innerHTML = "Estado: Aleación Recocida (Matriz Suave)<br>Dureza: Baja (50 HB)";
+            }
+        }
+
+        function stepEnvejecimiento(paso) {
+            envState.fase = paso;
+            envState.progress = 0;
+            const data = document.getElementById('env-data');
+            
+            if(paso === 1) { 
+                data.innerHTML = "Estado: Horno (Solubilización en progreso...)<br>Disolviendo precipitados bastos...";
+                document.getElementById('btn-env1').disabled = true;
+                
+                let t = 0;
+                let int = setInterval(() => {
+                    t += 0.05;
+                    envState.progress = t;
+                    if(t >= 1) {
+                        clearInterval(int);
+                        envState.progress = 1;
+                        document.getElementById('btn-env2').disabled = false;
+                        data.innerHTML = "Estado: Solubilizado (Al de alta pureza)<br>Dureza: Muy Baja";
+                    }
+                }, 100);
+            }
+            if(paso === 2) { 
+                data.innerHTML = "Estado: Temple (SSSS - Inestable)<br>Cinética: Enfriamiento brusco...";
+                document.getElementById('btn-env2').disabled = true;
+                
+                envState.bubbles = [];
+                for(let i=0; i<80; i++) {
+                    envState.bubbles.push({
+                        x: Math.random()*400 - 200, 
+                        y: Math.random()*300 - 150, 
+                        v: 4 + Math.random()*4, 
+                        r: 2 + Math.random()*5
+                    });
+                }
+
+                let t = 0;
+                let int = setInterval(() => {
+                    t += 0.05; 
+                    envState.progress = t;
+                    if(t >= 1) {
+                        clearInterval(int);
+                        envState.progress = 1;
+                        document.getElementById('btn-env3').disabled = false;
+                        data.innerHTML = "Estado: Temple (SSSS - Inestable)<br>Dureza: Media-Baja (60 HB)";
+                    }
+                }, 100);
+            }
+            if(paso === 3) { 
+                document.getElementById('btn-env3').disabled = true;
+                envState.tick = 0;
+                
+                let timer = setInterval(() => {
+                    envState.tick++;
+                    let t = envState.tick;
+
+                    if(t <= 50) {
+                        let hardness = 60 + (t / 50) * 80;
+                        data.innerHTML = `Estado: Formando Zonas GP...<br>Dureza: Subiendo (${hardness.toFixed(0)} HB) | Cinética: ${(t/10).toFixed(1)}s`;
+                    }
+                    else if(t > 50 && t <= 70) {
+                        data.innerHTML = `Estado: <strong>Envejecimiento Óptimo (Pico)</strong><br>Dureza: Máxima por coherencia (150 HB) | Cinética: ${(t/10).toFixed(1)}s`;
+                    }
+                    else if(t > 70 && t <= 100) {
+                        let hardness = 150 - ((t - 70) / 30) * 70;
+                        data.innerHTML = `Estado: Sobreenvejecido (Pérdida de coherencia)<br>Dureza: Cayendo (Mecanismo Orowan) (${hardness.toFixed(0)} HB) | Cinética: ${(t/10).toFixed(1)}s`;
+                    }
+                    else if(t > 100) {
+                        clearInterval(timer);
+                        document.getElementById('btn-env-reset').disabled = false;
+                        data.innerHTML = `Estado: Material Sobreenvejecido<br>Dureza: Baja por coalescencia (80 HB) | Finalizado`;
+                    }
+                }, 100);
+            }
+        }
+
+        function drawEnvejecimiento() {
+            let w = canvas2d.width; let h = canvas2d.height;
+            let cx = w/2; let cy = h/2;
+            
+            ctx2d.clearRect(0,0,w,h);
+
+            ctx2d.save();
+            let scaleFactor = Math.min(1, h / 500); 
+            ctx2d.translate(cx, cy);
+            ctx2d.scale(scaleFactor, scaleFactor);
+            ctx2d.translate(-cx, -cy);
+
+            if (envState.fase === 1) { 
+                ctx2d.fillStyle = '#171717'; 
+                ctx2d.fillRect(cx - w, cy - h, w*2, h*2);
+                let glowIntensity = Math.sin(Date.now() / 200) * 0.2 + 0.8;
+                ctx2d.fillStyle = `rgba(255, 69, 0, ${envState.progress * glowIntensity})`;
+                ctx2d.fillRect(cx - 300, cy - 220, 600, 30); 
+                ctx2d.fillRect(cx - 300, cy + 190, 600, 30); 
+                
+                let grad = ctx2d.createRadialGradient(cx, cy, 100, cx, cy, 400);
+                grad.addColorStop(0, `rgba(255, 100, 0, ${envState.progress * 0.15})`);
+                grad.addColorStop(1, 'transparent');
+                ctx2d.fillStyle = grad;
+                ctx2d.fillRect(cx - w, cy - h, w*2, h*2);
+            } else if (envState.fase === 2) { 
+                ctx2d.fillStyle = '#0284c7'; 
+                ctx2d.fillRect(cx - w, cy - h, w*2, h*2);
+            }
+
+            let plateY = cy;
+            let glow = 0;
+
+            if (envState.fase === 1) {
+                glow = envState.progress; 
+            } else if (envState.fase === 2) {
+                plateY = (cy - 400) + (envState.progress * 400); 
+                glow = Math.max(0, 1 - envState.progress * 5); 
+            }
+
+            let colorPlaca = '#94a3b8'; 
+            if (envState.fase === 1 || (envState.fase === 2 && glow > 0)) {
+                let r = Math.floor(148 + glow * (255 - 148));
+                let g = Math.floor(163 + glow * (140 - 163));
+                let b = Math.floor(184 + glow * (0 - 184));
+                colorPlaca = `rgb(${r}, ${g}, ${b})`;
+            } else if (envState.fase >= 2 && glow === 0) {
+                colorPlaca = '#cbd5e1'; 
+            }
+
+            ctx2d.fillStyle = colorPlaca;
+            ctx2d.fillRect(cx - 200, plateY - 150, 400, 300);
+            ctx2d.strokeStyle = '#475569'; 
+            ctx2d.lineWidth = 4;
+            ctx2d.strokeRect(cx - 200, plateY - 150, 400, 300);
+
+            if (envState.fase === 0 || envState.fase === 1) {
+                let pSize = envState.fase === 1 ? Math.max(0, 1 - envState.progress * 1.5) : 1;
+                if (pSize > 0) {
+                    ctx2d.fillStyle = '#334155';
+                    let spots = [[-100,-50,25], [50,80,30], [120,-80,20], [-50,100,22], [-140,50,28], [80,-20,35], [0,0,15]];
+                    spots.forEach(p => {
+                        ctx2d.beginPath();
+                        ctx2d.arc(cx + p[0], plateY + p[1], p[2] * pSize, 0, Math.PI*2);
+                        ctx2d.fill();
+                    });
+                }
+            }
+
+            if (envState.fase === 2) {
+                ctx2d.fillStyle = 'rgba(255,255,255,0.6)';
+                if(envState.bubbles) {
+                    envState.bubbles.forEach(b => {
+                        b.y -= b.v;
+                        if(b.y < -300) b.y = 150; 
+                        if (envState.progress > 0.3) { 
+                            ctx2d.beginPath();
+                            ctx2d.arc(cx + b.x, cy + b.y, b.r, 0, Math.PI*2);
+                            ctx2d.fill();
+                        }
+                    });
+                }
+            }
+
+            if (envState.fase === 3) {
+                let t = envState.tick;
+                if (t > 100) t = 100;
+
+                let dotCount = 0;
+                let dotSize = 2;
+
+                if (t <= 50) {
+                    dotCount = Math.floor((t / 50) * 1500);
+                    dotSize = 2;
+                } else if (t > 50 && t <= 70) {
+                    dotCount = 1500; 
+                    dotSize = 2;
+                } else if (t > 70) {
+                    let progress = (t - 70) / 30; 
+                    dotCount = Math.max(100, 1500 - (progress * 1400)); 
+                    dotSize = 2 + (progress * 8); 
+                }
+
+                ctx2d.fillStyle = '#1e293b';
+                let seed = 42; 
+                function pseudoRandom() {
+                    let x = Math.sin(seed++) * 10000;
+                    return x - Math.floor(x);
+                }
+
+                for(let i=0; i<dotCount; i++) {
+                    let px = (pseudoRandom() * 380);
+                    let py = (pseudoRandom() * 280);
+                    ctx2d.fillRect(cx - 190 + px, cy - 140 + py, dotSize, dotSize);
+                }
+
+                let barW = 400;
+                let progressRatio = Math.min(1, t / 100);
+
+                ctx2d.fillStyle = '#cbd5e1'; 
+                ctx2d.fillRect(cx - barW/2, cy + 170, barW, 10);
+
+                if(t <= 50) ctx2d.fillStyle = '#3b82f6'; 
+                else if(t > 50 && t <= 70) ctx2d.fillStyle = '#22c55e'; 
+                else ctx2d.fillStyle = '#ef4444'; 
+
+                ctx2d.fillRect(cx - barW/2, cy + 170, barW * progressRatio, 10);
+            }
+
+            ctx2d.restore(); 
+        }
+
+        // ==========================================
+        // MECANISMO 4: DISPERSIÓN (INTACTO)
+        // ==========================================
+        function generarGranosAustenita(numGranos) {
+            let cols = Math.floor(Math.sqrt(numGranos));
+            let rows = cols;
+            let v = [];
+            let w = 400, h = 400; 
+            let startX = -200, startY = -200;
+            
+            for(let i=0; i<=cols; i++) {
+                v[i] = [];
+                for(let j=0; j<=rows; j++) {
+                    let nx = startX + i * (w/cols);
+                    let ny = startY + j * (h/rows);
+                    if(i > 0 && i < cols) nx += (Math.random()-0.5) * (w/cols) * 0.95;
+                    if(j > 0 && j < rows) ny += (Math.random()-0.5) * (h/rows) * 0.95;
+                    v[i].push({x: nx, y: ny});
+                }
+            }
+            return {cols: cols, rows: rows, v: v};
+        }
+
+        function initDispersion() {
+            document.getElementById('vis-container').style.flexDirection = 'column';
+            document.getElementById('disp-termometro').style.display = 'block';
+            document.getElementById('diagrama-fe-c').style.display = 'block';
+            
+            document.getElementById('disp-termometro').value = 1000;
+            if(document.getElementById('disp-carb')) document.getElementById('disp-carb').value = 0.76;
+            
+            dispState.temp = 1000;
+            dispState.carb = 0.76;
+            
+            dispState.granosNum = 25; 
+            dispState.isAustenita = true;
+            dispState.granos = generarGranosAustenita(dispState.granosNum);
+            
+            dispState.perlitaAngles = [];
+            for(let i=0; i<100; i++) { 
+                for(let j=0; j<100; j++) {
+                    dispState.perlitaAngles.push(Math.random() * Math.PI);
+                }
+            }
+            
+            updateDispersion();
+        }
+
+        function updateDispersion() {
+            dispState.temp = parseInt(document.getElementById('disp-termometro').value);
+            if(document.getElementById('disp-carb')) {
+                dispState.carb = parseFloat(document.getElementById('disp-carb').value);
+                document.getElementById('disp-carb-val').innerText = dispState.carb.toFixed(2) + " % C";
+            }
+            
+            document.getElementById('disp-temp-val').innerText = dispState.temp + " °C";
+            let data = document.getElementById('disp-data');
+            
+            let dotX;
+            if (dispState.carb <= 0.76) {
+                dotX = 40 + (dispState.carb / 0.76) * (155.1 - 40);
+            } else {
+                dotX = 155.1 + ((dispState.carb - 0.76) / (2.11 - 0.76)) * (360 - 155.1);
+            }
+
+            let dotY;
+            if (dispState.temp >= 727) {
+                dotY = 85 - ((dispState.temp - 727) / (1100 - 727)) * (85 - 20);
+            } else {
+                dotY = 140 - ((dispState.temp - 400) / (727 - 400)) * (140 - 85);
+            }
+
+            let dot = document.getElementById('cooling-dot');
+            let line = document.getElementById('cooling-line');
+            if(dot) { dot.setAttribute('cy', dotY); dot.setAttribute('cx', dotX); }
+            if(line) { line.setAttribute('y2', dotY); line.setAttribute('x1', dotX); line.setAttribute('x2', dotX); }
+
+            let A3 = 910 - (910 - 727) * (dispState.carb / 0.76);
+            let Acm = 727 + (1148 - 727) * ((dispState.carb - 0.76) / 1.35); 
+            
+            const T_COMP = 740;
+
+            if (dispState.carb < 0.755) {
+                if (dispState.temp > A3) {
+                    dispState.isAustenita = true;
+                    data.innerHTML = `Fase: Austenita (γ)<br>Acero Hipoeutectoide`;
+                } else if (dispState.temp <= T_COMP) {
+                    dispState.isAustenita = false;
+                    data.innerHTML = `Fase: Perlita + Ferrita Proeutectoide<br>Transformación Completada`;
+                } else {
+                    dispState.isAustenita = false; 
+                    data.innerHTML = `Fase: Austenita + Ferrita Proeutectoide<br>Zona Bifásica (Creciendo Ferrita)`;
+                }
+            } else if (dispState.carb > 0.765) {
+                if (dispState.temp > Acm) {
+                    dispState.isAustenita = true;
+                    data.innerHTML = `Fase: Austenita (γ)<br>Acero Hipereutectoide`;
+                } else if (dispState.temp <= T_COMP) {
+                    dispState.isAustenita = false;
+                    data.innerHTML = `Fase: Perlita + Cementita Proeutectoide<br>Transformación Completada`;
+                } else {
+                    dispState.isAustenita = false; 
+                    data.innerHTML = `Fase: Austenita + Cementita Proeutectoide<br>Zona Bifásica (Creciendo Cementita)`;
+                }
+            } else {
+                if (dispState.temp > T_COMP) {
+                    dispState.isAustenita = true;
+                    data.innerHTML = `Fase: Austenita (γ)<br>Acero Eutectoide puro`;
+                } else {
+                    dispState.isAustenita = false;
+                    data.innerHTML = `Fase: 100% Perlita (Eutectoide)<br>Transformación Completada`;
+                }
+            }
+            
+            drawDispersion();
+        }
+
+        function drawDispersion() {
+            let w = canvas2d.width; let h = canvas2d.height;
+            let cx = w/2; let cy = h/2;
+            
+            if (document.getElementById('diagrama-fe-c').style.display === 'block') {
+                cy = h/2 + 50; 
+            }
+            
+            ctx2d.clearRect(0,0,w,h);
+            
+            let radioVision = 150; 
+            
+            ctx2d.save();
+            ctx2d.beginPath();
+            ctx2d.arc(cx, cy, radioVision, 0, Math.PI*2);
+            ctx2d.clip(); 
+
+            ctx2d.fillStyle = '#e2e8f0'; 
+            ctx2d.fillRect(0,0,w,h);
+
+            let g = dispState.granos;
+            
+            let f_ferrita = 0, f_cem = 0, f_perlita = 0, f_aust = 1;
+            let A3 = 910 - (910 - 727) * (dispState.carb / 0.76);
+            let Acm = 727 + (1148 - 727) * ((dispState.carb - 0.76) / 1.35);
+            const T_COMP = 740;
+
+            if (dispState.carb < 0.755) {
+                if (dispState.temp <= A3) {
+                    let maxF = (0.76 - dispState.carb) / 0.76; 
+                    if (dispState.temp > T_COMP) {
+                        f_ferrita = maxF * ((A3 - dispState.temp) / (A3 - T_COMP));
+                        f_aust = 1 - f_ferrita;
+                        f_perlita = 0; 
+                    } else {
+                        f_ferrita = maxF; 
+                        f_perlita = 1 - maxF; 
+                        f_aust = 0;
+                    }
+                }
+            } else if (dispState.carb > 0.765) {
+                if (dispState.temp <= Acm) {
+                    let maxC = (dispState.carb - 0.76) / 1.35;
+                    if (dispState.temp > T_COMP) {
+                        f_cem = maxC * ((Acm - dispState.temp) / (Acm - T_COMP));
+                        f_aust = 1 - f_cem;
+                        f_perlita = 0; 
+                    } else {
+                        f_cem = maxC; 
+                        f_perlita = 1 - maxC; 
+                        f_aust = 0;
+                    }
+                }
+            } else {
+                if (dispState.temp <= T_COMP) { 
+                    f_perlita = 1; 
+                    f_aust = 0; 
+                }
+            }
+
+            let perlitaOpacidad = 1;
+            if (dispState.temp > T_COMP) {
+                let maxT = (dispState.carb < 0.76) ? A3 : Acm;
+                if (dispState.temp <= maxT) {
+                    perlitaOpacidad = (maxT - dispState.temp) / (maxT - T_COMP); 
+                } else {
+                    perlitaOpacidad = 0;
+                }
+            }
+
+            function drawEdge(ctx, A, B, straight) {
+                if (straight) {
+                    ctx.lineTo(B.x, B.y);
+                } else {
+                    let midX = (A.x + B.x) / 2;
+                    let midY = (A.y + B.y) / 2;
+                    let dx = B.x - A.x;
+                    let dy = B.y - A.y;
+                    let dist = Math.sqrt(dx*dx + dy*dy);
+                    if (dist === 0) { ctx.lineTo(B.x, B.y); return; }
+                    let nx = -dy / dist;
+                    let ny = dx / dist;
+                    let dirSign = (A.x < B.x || (Math.abs(A.x - B.x) < 0.01 && A.y < B.y)) ? 1 : -1;
+                    let pseudoRand = Math.sin(A.x + B.x + A.y + B.y) * 0.25 * dist; 
+                    let cpX = midX + nx * dirSign * pseudoRand;
+                    let cpY = midY + ny * dirSign * pseudoRand;
+                    ctx.quadraticCurveTo(cpX, cpY, B.x, B.y);
+                }
+            }
+
+            let seedDisp = 42; 
+            function pseudoRandomDisp() {
+                let x = Math.sin(seedDisp++) * 10000;
+                return x - Math.floor(x);
+            }
+
+            let isStraight = (dispState.carb > 0.765 && f_cem > 0);
+
+            // --- CAPA 1: RELLENOS BASE (Austenita, Perlita o Granos Completos de Ferrita) ---
+            seedDisp = 42;
+            let angleIndex = 0;
+            
+            for(let i=0; i<g.cols; i++) {
+                for(let j=0; j<g.rows; j++) {
+                    let p0 = {x: cx + g.v[i][j].x, y: cy + g.v[i][j].y};
+                    let p1 = {x: cx + g.v[i+1][j].x, y: cy + g.v[i+1][j].y};
+                    let p2 = {x: cx + g.v[i+1][j+1].x, y: cy + g.v[i+1][j+1].y};
+                    let p3 = {x: cx + g.v[i][j+1].x, y: cy + g.v[i][j+1].y};
+
+                    ctx2d.beginPath();
+                    ctx2d.moveTo(p0.x, p0.y);
+                    drawEdge(ctx2d, p0, p1, isStraight);
+                    drawEdge(ctx2d, p1, p2, isStraight);
+                    drawEdge(ctx2d, p2, p3, isStraight);
+                    drawEdge(ctx2d, p3, p0, isStraight);
+                    ctx2d.closePath();
+
+                    let randFate = pseudoRandomDisp();
+                    
+                    let prob_full = Math.max(0, 1 - (dispState.carb / 0.45));
+                    let isFullFerrite = false;
+                    if (dispState.carb < 0.755 && f_ferrita > 0 && randFate < (prob_full * f_ferrita)) {
+                        isFullFerrite = true;
+                    }
+
+                    if (isFullFerrite) {
+                        ctx2d.fillStyle = '#ffffff'; 
+                        ctx2d.fill();
+                    } else if (f_aust > 0) {
+                        if (perlitaOpacidad > 0 && dispState.temp > T_COMP) {
+                            let yCol = ((i+j)%2===0) ? 254 : 253; 
+                            let blendR = Math.floor(yCol * (1-perlitaOpacidad) + 226 * perlitaOpacidad);
+                            let blendG = Math.floor(240 * (1-perlitaOpacidad) + 232 * perlitaOpacidad);
+                            let blendB = Math.floor(138 * (1-perlitaOpacidad) + 240 * perlitaOpacidad);
+                            ctx2d.fillStyle = `rgb(${blendR}, ${blendG}, ${blendB})`;
+                        } else {
+                            ctx2d.fillStyle = ((i+j)%2===0) ? '#fef08a' : '#fde047'; 
+                        }
+                        ctx2d.fill();
+                    } else if (f_perlita > 0) {
+                        ctx2d.fillStyle = '#e2e8f0'; 
+                        ctx2d.fill();
+                        
+                        ctx2d.save();
+                        ctx2d.clip(); 
+                        
+                        let angulo = dispState.perlitaAngles[angleIndex % dispState.perlitaAngles.length];
+                        angleIndex++;
+                        
+                        let spacing = 9; 
+                        
+                        ctx2d.translate(p0.x, p0.y);
+                        ctx2d.rotate(angulo);
+                        
+                        ctx2d.strokeStyle = '#334155'; 
+                        ctx2d.lineWidth = 4; 
+                        
+                        let size = 400; 
+                        ctx2d.beginPath();
+                        for(let k = -size; k < size; k += spacing) {
+                            ctx2d.moveTo(k, -size);
+                            ctx2d.lineTo(k, size);
+                        }
+                        ctx2d.stroke();
+                        ctx2d.restore(); 
+                    }
+                }
+            }
+
+            // --- CAPA 2: FASES PROEUTECTOIDES (Bordes blancos que se dibujan SOBRE las fases base) ---
+            seedDisp = 42; 
+            for(let i=0; i<g.cols; i++) {
+                for(let j=0; j<g.rows; j++) {
+                    let p0 = {x: cx + g.v[i][j].x, y: cy + g.v[i][j].y};
+                    let p1 = {x: cx + g.v[i+1][j].x, y: cy + g.v[i+1][j].y};
+                    let p2 = {x: cx + g.v[i+1][j+1].x, y: cy + g.v[i+1][j+1].y};
+                    let p3 = {x: cx + g.v[i][j+1].x, y: cy + g.v[i][j+1].y};
+
+                    ctx2d.beginPath();
+                    ctx2d.moveTo(p0.x, p0.y);
+                    drawEdge(ctx2d, p0, p1, isStraight);
+                    drawEdge(ctx2d, p1, p2, isStraight);
+                    drawEdge(ctx2d, p2, p3, isStraight);
+                    drawEdge(ctx2d, p3, p0, isStraight);
+                    ctx2d.closePath();
+
+                    let randFate = pseudoRandomDisp();
+                    let prob_full = Math.max(0, 1 - (dispState.carb / 0.45));
+                    let isFullFerrite = false;
+                    if (dispState.carb < 0.755 && f_ferrita > 0 && randFate < (prob_full * f_ferrita)) {
+                        isFullFerrite = true;
+                    }
+
+                    if (!isFullFerrite) {
+                        if (dispState.carb < 0.755 && f_ferrita > 0) {
+                            ctx2d.strokeStyle = 'rgba(255, 255, 255, 0.6)'; 
+                            ctx2d.lineWidth = 2 + (f_ferrita * 60); 
+                            ctx2d.lineJoin = 'round';
+                            ctx2d.stroke();
+                            
+                            ctx2d.strokeStyle = '#ffffff'; 
+                            ctx2d.lineWidth = 1 + (f_ferrita * 35); 
+                            ctx2d.lineJoin = 'round';
+                            ctx2d.stroke();
+                        } else if (dispState.carb > 0.765 && f_cem > 0) {
+                            ctx2d.strokeStyle = '#ffffff'; 
+                            ctx2d.lineWidth = 1 + (f_cem * 6); 
+                            ctx2d.lineJoin = 'miter'; 
+                            ctx2d.stroke();
+                        }
+                    }
+                }
+            }
+
+            // --- CAPA 3: LÍMITES DE GRANO OSCUROS ---
+            seedDisp = 42; 
+            for(let i=0; i<g.cols; i++) {
+                for(let j=0; j<g.rows; j++) {
+                    let p0 = {x: cx + g.v[i][j].x, y: cy + g.v[i][j].y};
+                    let p1 = {x: cx + g.v[i+1][j].x, y: cy + g.v[i+1][j].y};
+                    let p2 = {x: cx + g.v[i+1][j+1].x, y: cy + g.v[i+1][j+1].y};
+                    let p3 = {x: cx + g.v[i][j+1].x, y: cy + g.v[i][j+1].y};
+
+                    ctx2d.beginPath();
+                    ctx2d.moveTo(p0.x, p0.y);
+                    drawEdge(ctx2d, p0, p1, isStraight);
+                    drawEdge(ctx2d, p1, p2, isStraight);
+                    drawEdge(ctx2d, p2, p3, isStraight);
+                    drawEdge(ctx2d, p3, p0, isStraight);
+                    ctx2d.closePath();
+
+                    let randFate = pseudoRandomDisp();
+                    let prob_full = Math.max(0, 1 - (dispState.carb / 0.45));
+                    let isFullFerrite = false;
+                    if (dispState.carb < 0.755 && f_ferrita > 0 && randFate < (prob_full * f_ferrita)) {
+                        isFullFerrite = true;
+                    }
+
+                    if (isFullFerrite) {
+                        ctx2d.strokeStyle = '#475569';
+                        ctx2d.lineWidth = 1.5;
+                        ctx2d.lineJoin = 'round';
+                        ctx2d.stroke();
+                    } else if (f_ferrita === 0 && f_cem === 0) {
+                        ctx2d.strokeStyle = '#475569';
+                        ctx2d.lineWidth = f_aust > 0 ? 1.5 : 2.5;
+                        ctx2d.lineJoin = 'round';
+                        ctx2d.stroke();
+                    }
+                }
+            }
+
+            ctx2d.restore(); 
+
+            ctx2d.beginPath();
+            ctx2d.arc(cx, cy, radioVision, 0, Math.PI*2);
+            ctx2d.lineWidth = 10;
+            ctx2d.strokeStyle = '#1e3a8a';
+            ctx2d.stroke();
+        }
+
+        // ==========================================
+        // MECANISMO 5: TAMAÑO DE GRANO (INTACTO)
+        // ==========================================
+        function generarGranosHallPetch(numGranos) {
+            let cols = numGranos;
+            let rows = numGranos;
+            let v = [];
+            let w = 400, h = 400; 
+            let startX = -200, startY = -200;
+            for(let i=0; i<=cols; i++) {
+                v[i] = [];
+                for(let j=0; j<=rows; j++) {
+                    let nx = startX + i * (w/cols);
+                    let ny = startY + j * (h/rows);
+                    if(i > 0 && i < cols) nx += (Math.random()-0.5) * (w/cols) * 0.8;
+                    if(j > 0 && j < rows) ny += (Math.random()-0.5) * (h/rows) * 0.8;
+                    v[i].push({x: nx, y: ny});
+                }
+            }
+            return {cols: cols, rows: rows, v: v};
+        }
+
+        function intersectRay(x1, y1, x2, y2, rx, ry, dx, dy) {
+            let x3 = rx, y3 = ry, x4 = rx + dx, y4 = ry + dy;
+            let den = (x1 - x2) * (y3 - y4) - (y1 - y2) * (x3 - x4);
+            if (den === 0) return null;
+            let t = ((x1 - x3) * (y3 - y4) - (y1 - y3) * (x3 - x4)) / den;
+            let u = -((x1 - x2) * (y1 - y3) - (y1 - y2) * (x1 - x3)) / den;
+            if (t >= 0 && t <= 1 && u >= 0) { 
+                return { x: x1 + t * (x2 - x1), y: y1 + t * (y2 - y1), dist: u };
+            }
+            return null;
+        }
+
+        function initGrano() {
+            graState.fase = 0; 
+            graState.crack = false;
+            graState.dislocaciones = [];
+            graState.animando = true; 
+            
+            if (graState.tamaño === 0) {
+                graState.granos = null;
+                if(document.getElementById('btn-gra-force')) document.getElementById('btn-gra-force').disabled = true;
+            } else {
+                let numCols = graState.tamaño === 1 ? 3 : (graState.tamaño === 5 ? 6 : 12);
+                graState.granos = generarGranosHallPetch(numCols);
+                if(document.getElementById('btn-gra-force')) document.getElementById('btn-gra-force').disabled = false;
+            }
+            
+            if(document.getElementById('btn-gra-reset')) document.getElementById('btn-gra-reset').disabled = true;
+            if(document.getElementById('gra-data')) document.getElementById('gra-data').innerText = "Estado: Reposo";
+            
+            drawGrano();
+        }
+
+        function runGrano() {
+            if(graState.tamaño === 0) return;
+            document.getElementById('btn-gra-force').disabled = true;
+            document.getElementById('btn-gra-reset').disabled = true;
+            document.getElementById('gra-data').innerHTML = "Aplicando Tracción...<br>Moviendo dislocaciones";
+            
+            graState.fase = 1;
+            graState.dislocaciones = [];
+            
+            let g = graState.granos;
+            let totalSeconds = graState.tamaño === 1 ? 10.5 : (graState.tamaño === 5 ? 8.4 : 5.6);
+            let totalFrames = totalSeconds * 60; 
+
+            for(let i=0; i<g.cols; i++) {
+                for(let j=0; j<g.rows; j++) {
+                    let p0 = g.v[i][j];   
+                    let p1 = g.v[i+1][j]; 
+                    let p2 = g.v[i+1][j+1]; 
+                    let p3 = g.v[i][j+1]; 
+                    
+                    let minX = Math.min(p0.x, p3.x);
+                    let maxX = Math.max(p1.x, p2.x);
+                    let minY = Math.min(p0.y, p1.y);
+                    let maxY = Math.max(p3.y, p2.y);
+                    
+                    let numDisl = graState.tamaño === 1 ? 500 : (graState.tamaño === 5 ? 100 : 50);
+
+                    let grainAngle = (Math.random() - 0.5) * (Math.PI / 4); 
+                    let dirX = Math.cos(grainAngle);
+                    let dirY = Math.sin(grainAngle);
+
+                    for(let d=0; d<numDisl; d++) {
+                        let u = Math.random();
+                        let v = Math.random();
+                        let startX = (1-u)*(1-v)*p0.x + u*(1-v)*p1.x + u*v*p2.x + (1-u)*v*p3.x;
+                        let startY = (1-u)*(1-v)*p0.y + u*(1-v)*p1.y + u*v*p2.y + (1-u)*v*p3.y;
+
+                        let hits = [];
+                        let hTop = intersectRay(p0.x, p0.y, p1.x, p1.y, startX, startY, dirX, dirY);
+                        if(hTop) hits.push(hTop);
+                        let hRight = intersectRay(p1.x, p1.y, p2.x, p2.y, startX, startY, dirX, dirY);
+                        if(hRight) hits.push(hRight);
+                        let hBot = intersectRay(p2.x, p2.y, p3.x, p3.y, startX, startY, dirX, dirY);
+                        if(hBot) hits.push(hBot);
+                        let hLeft = intersectRay(p3.x, p3.y, p0.x, p0.y, startX, startY, dirX, dirY);
+                        if(hLeft) hits.push(hLeft);
+
+                        let targetX = startX;
+                        let targetY = startY;
+
+                        if (hits.length > 0) {
+                            hits.sort((a,b) => a.dist - b.dist);
+                            let h = hits[0];
+                            
+                            let pullBack = 1 + Math.random() * 20; 
+                            if (pullBack > h.dist) pullBack = h.dist * Math.random();
+                            
+                            targetX = h.x - (dirX * pullBack);
+                            targetY = h.y - (dirY * pullBack);
+                        }
+
+                        let framesForThis = totalFrames * (0.5 + Math.random() * 0.5); 
+                        let distToTarget = Math.sqrt(Math.pow(targetX-startX, 2) + Math.pow(targetY-startY, 2));
+                        let speed = distToTarget === 0 ? 1 : 1 / framesForThis;
+
+                        graState.dislocaciones.push({
+                            startX: startX,
+                            startY: startY,
+                            targetX: targetX,
+                            targetY: targetY,
+                            x: startX,
+                            y: startY,
+                            angle: grainAngle,
+                            progress: 0,
+                            speed: speed,
+                            activa: true,
+                            twistDir: Math.random() > 0.5 ? 1 : -1
+                        });
+                    }
+                }
+            }
+        }
+
+        function animateGrano() {
+            if (graState.fase === 0 && graState.granos !== null) {
+                drawGrano();
+                return;
+            }
+            if (graState.fase === 1) {
+                let activas = 0;
+                graState.dislocaciones.forEach(d => {
+                    if(d.activa) {
+                        d.progress += d.speed;
+                        if(d.progress >= 1) {
+                            d.progress = 1;
+                            d.x = d.targetX;
+                            d.y = d.targetY;
+                            d.activa = false;
+                        } else {
+                            d.x = d.startX + (d.targetX - d.startX) * d.progress;
+                            d.y = d.startY + (d.targetY - d.startY) * d.progress;
+                            activas++;
+                        }
+                    }
+                });
+
+                if(activas === 0) {
+                    graState.fase = 2; 
+                    graState.crack = true;
+                    document.getElementById('btn-gra-reset').disabled = false;
+                    
+                    let res = graState.tamaño === 1 ? "Baja" : (graState.tamaño === 5 ? "Media" : "Alta");
+                    document.getElementById('gra-data').innerHTML = `Estado: <strong>¡Ruptura! Todas bloqueadas.</strong><br>Resistencia: ${res}`;
+                }
+                drawGrano();
+            } else if (graState.fase === 2) {
+                drawGrano();
+            }
+        }
+
+        function drawGrano() {
+            let w = canvas2d.width; let h = canvas2d.height;
+            let cx = w/2; let cy = h/2;
+            
+            ctx2d.clearRect(0,0,w,h);
+            
+            let radioVision = 150;
+            
+            if (graState.fase > 0) {
+                let jumpL = 0;
+                let jumpR = 0;
+                let jumpY = 0;
+                if (graState.fase === 1) {
+                    jumpL = -Math.random() * 8; 
+                    jumpR = Math.random() * 8;  
+                    jumpY = (Math.random() - 0.5) * 4; 
+                }
+                ctx2d.fillStyle = '#ef4444';
+                ctx2d.font = '40px Arial';
+                ctx2d.fillText('⬅', cx - radioVision - 60 + jumpL, cy + 15 + jumpY);
+                ctx2d.fillText('➡', cx + radioVision + 20 + jumpR, cy + 15 + jumpY);
+            }
+
+            ctx2d.save();
+            ctx2d.beginPath();
+            ctx2d.arc(cx, cy, radioVision, 0, Math.PI*2);
+            ctx2d.clip();
+            
+            ctx2d.fillStyle = '#e2e8f0'; 
+            ctx2d.fillRect(cx - w, cy - h, w*2, h*2);
+
+            if (!graState.granos) {
+                ctx2d.restore();
+                ctx2d.beginPath();
+                ctx2d.arc(cx, cy, radioVision, 0, Math.PI*2);
+                ctx2d.lineWidth = 10;
+                ctx2d.strokeStyle = '#1e3a8a';
+                ctx2d.stroke();
+                return;
+            }
+
+            let g = graState.granos;
+            
+            function drawEdge(ctx, A, B) {
+                ctx.lineTo(B.x, B.y);
+            }
+
+            ctx2d.strokeStyle = '#475569';
+            ctx2d.lineWidth = 1.5;
+            ctx2d.lineJoin = 'round';
+            for(let i=0; i<g.cols; i++) {
+                for(let j=0; j<g.rows; j++) {
+                    let p0 = {x: cx + g.v[i][j].x, y: cy + g.v[i][j].y};
+                    let p1 = {x: cx + g.v[i+1][j].x, y: cy + g.v[i+1][j].y};
+                    let p2 = {x: cx + g.v[i+1][j+1].x, y: cy + g.v[i+1][j+1].y};
+                    let p3 = {x: cx + g.v[i][j+1].x, y: cy + g.v[i][j+1].y};
+
+                    ctx2d.beginPath();
+                    ctx2d.moveTo(p0.x, p0.y);
+                    drawEdge(ctx2d, p0, p1);
+                    drawEdge(ctx2d, p1, p2);
+                    drawEdge(ctx2d, p2, p3);
+                    drawEdge(ctx2d, p3, p0);
+                    ctx2d.stroke();
+                }
+            }
+
+            ctx2d.strokeStyle = 'rgba(239, 68, 68, 0.7)'; 
+            ctx2d.lineWidth = 1.5;
+            
+            graState.dislocaciones.forEach(d => {
+                ctx2d.beginPath();
+                let lenX = Math.cos(d.angle) * 3; 
+                let lenY = Math.sin(d.angle) * 3;
+                
+                if (d.activa) {
+                    ctx2d.setLineDash([2, 2]); 
+                    ctx2d.moveTo(cx + d.x - lenX, cy + d.y - lenY);
+                    ctx2d.lineTo(cx + d.x + lenX, cy + d.y + lenY);
+                } else {
+                    ctx2d.setLineDash([]); 
+                    ctx2d.moveTo(cx + d.x - lenX, cy + d.y - lenY);
+                    ctx2d.lineTo(cx + d.x + lenX, cy + d.y + lenY);
+                    
+                    let twistAngle = d.angle + (Math.PI / 2.5) * d.twistDir;
+                    ctx2d.lineTo(cx + d.x + lenX + Math.cos(twistAngle)*3, cy + d.y + lenY + Math.sin(twistAngle)*3);
+                }
+                ctx2d.stroke();
+            });
+            ctx2d.setLineDash([]); 
+
+            if (graState.fase === 2) {
+                ctx2d.strokeStyle = '#000000';
+                ctx2d.lineWidth = 4;
+                ctx2d.lineJoin = 'round';
+                ctx2d.beginPath();
+                
+                let midCol = Math.floor(g.cols / 2);
+                ctx2d.moveTo(cx + g.v[midCol][0].x, cy + g.v[midCol][0].y);
+                for(let j=1; j<=g.rows; j++) {
+                    let ruido = Math.sin(j * 8753) * 6;
+                    ctx2d.lineTo(cx + g.v[midCol][j].x + ruido, cy + g.v[midCol][j].y);
+                }
+                
+                ctx2d.stroke();
+            }
+
+            ctx2d.restore();
+            
+            ctx2d.beginPath();
+            ctx2d.arc(cx, cy, radioVision, 0, Math.PI*2);
+            ctx2d.lineWidth = 10;
+            ctx2d.strokeStyle = '#1e3a8a';
+            ctx2d.stroke();
+        }
+
+        // ==========================================
+        // LOOP PRINCIPAL
+        // ==========================================
+        function loop() {
+            requestAnimationFrame(loop);
+            
+            if(currentMech === 'solucion' || currentMech === 'deformacion') {
+                controls.update();
+                if(currentMech === 'deformacion') animateDeformacion();
+                renderer.render(scene, camera);
+            }
+            if(currentMech === 'grano' && graState.animando) {
+                animateGrano();
+            }
+            if(currentMech === 'envejecimiento') {
+                drawEnvejecimiento();
+            }
+        }
+
+    </script>
+</body>
+</html>
